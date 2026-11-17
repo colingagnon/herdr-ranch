@@ -9,11 +9,11 @@
 # - In a declared agent's pane: adds `--settings` and `--name` for that
 #   agent (unless you passed them). It finds the pane by HERDR_PANE_ID, so
 #   it works after a restart, when herdr has dropped the pane env.
-# - In another pane of a ranch workspace: sends memory to a quarantine
-#   folder (~/.claude/agent-memory/_quarantine) and prints a warning, so it
-#   never writes into a shared store.
-# - Anywhere else (outside herdr, or a workspace ranch does not manage):
-#   runs the real `claude` unchanged.
+# - In another pane of a workspace in the ranch file: sends memory to a
+#   quarantine folder (~/.claude/agent-memory/_quarantine) and prints a
+#   warning, so it never writes into a shared store.
+# - Anywhere else (outside herdr, or a workspace that is not in the ranch
+#   file): runs the real `claude` unchanged.
 
 [[workspace]]
 label = "alpha"

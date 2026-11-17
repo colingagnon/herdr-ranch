@@ -10,14 +10,39 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
+use crate::config::Repo;
 use crate::paths;
-use crate::plan::Program;
+use crate::plan::{Program, WorkspaceDecl};
+use crate::repo::Checkout;
+use crate::tokens::Tokens;
 
 /// The state of one herdr session.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct State {
     /// Managed panes, by herdr pane id.
     pub panes: BTreeMap<String, ManagedPane>,
+    /// Managed workspaces, by herdr workspace id.
+    #[serde(default)]
+    pub workspaces: BTreeMap<String, ManagedWorkspace>,
+    /// The repos as the file declares them, by name.
+    #[serde(default)]
+    pub repos: BTreeMap<String, Repo>,
+}
+
+/// A workspace that ranch applied: what its programs and files need.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ManagedWorkspace {
+    /// Workspace label.
+    pub label: String,
+    /// The workspace's token values, for `ranch run`.
+    #[serde(default)]
+    pub tokens: Tokens,
+    /// The workspace's checkouts.
+    #[serde(default)]
+    pub checkouts: Vec<Checkout>,
+    /// Workspace-level keys as declared, for `export`.
+    #[serde(default)]
+    pub declared: WorkspaceDecl,
 }
 
 /// A pane that ranch created and that has a program.
@@ -71,9 +96,18 @@ impl State {
         Ok(())
     }
 
-    /// Whether ranch manages any pane in this workspace.
+    /// Whether ranch manages this workspace (or any pane in it).
     pub fn manages_workspace(&self, workspace_id: &str) -> bool {
-        self.panes.values().any(|p| p.workspace_id == workspace_id)
+        self.workspaces.contains_key(workspace_id)
+            || self.panes.values().any(|p| p.workspace_id == workspace_id)
+    }
+
+    /// The token values of a workspace (empty when unknown).
+    pub fn tokens(&self, workspace_id: &str) -> Tokens {
+        self.workspaces
+            .get(workspace_id)
+            .map(|w| w.tokens.clone())
+            .unwrap_or_default()
     }
 }
 

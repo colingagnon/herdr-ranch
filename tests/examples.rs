@@ -30,14 +30,23 @@
 //!   - `label`, `layout` (for example `right(editor, down(tests, _))`)
 //!   - `[[workspace.tab.pane]]` in layout order: `cwd`, `env` (subset).
 //! - `[[step]]`: `do = "focus"` (with `workspace = "<label>"`),
-//!   `do = "restart"`, or `do = "type"` (with `workspace`, `tab`, `text`:
+//!   `do = "restart"`, `do = "new-workspace"` (with `workspace`: a label;
+//!   makes a workspace outside the ranch file), or `do = "type"` (with `workspace`, `tab`, `text`:
 //!   types a line into the tab's first pane, as a user would), then the
 //!   same `files` / `absent` / `log` checks.
 //!   `clear = [...]` removes files under the root before the action.
 //!
+//! - `setup.git` — names of local bare repos to create at
+//!   `{root}/remotes/<name>.git`: `README.md` on `main`, plus `DEV.md` on a
+//!   `dev` branch. Example configs use them as `url = "./remotes/<name>.git"`.
 //! - `stdout` / `stderr` — texts that the first `apply` must print.
+//! - `[[file]]` — `path` (must exist) and `contains` (texts it must hold).
+//! - `[[link]]` — `path` must be a symlink to `target`.
+//!
+//! The whole example folder (except `expect.toml`) is copied to the root,
+//! subfolders too, so an example can ship files such as `env/app/.env`.
 //! - In a `[[step]]`: `do = "apply"` runs `apply` again (optional `file`:
-//!   passed as `--config`; optional `stdout`), and `[[step.workspaces]]`
+//!   passed as `--config`; optional `stdout` and `stdout_absent`), and `[[step.workspaces]]`
 //!   checks the full topology after the step (same keys as `[[workspace]]`).
 //!
 //! `{root}` is the temp root, `{home}` the server's HOME, and `{state}`
@@ -224,6 +233,41 @@ impl Ctx<'_> {
                 errs.push(format!("{at}: stub.log: want {want:?}, got {got:?}"));
             }
         }
+        for file in tables(t.get("file")) {
+            let path = self.root.join(self.sub(str_of(file, "path")));
+            let wants: Vec<String> = strings(file.get("contains"))
+                .into_iter()
+                .map(|w| self.sub(w))
+                .collect();
+            // Programs start after apply returns: wait for the file to be complete.
+            wait(Duration::from_secs(5), || {
+                std::fs::read_to_string(&path)
+                    .is_ok_and(|text| wants.iter().all(|w| text.contains(w)))
+            });
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if !path.is_file() {
+                errs.push(format!("{at}: file {} is missing", path.display()));
+            }
+            for want in strings(file.get("contains")) {
+                if !text.contains(&self.sub(want)) {
+                    errs.push(format!("{at}: {} lacks {want:?}:\n{text}", path.display()));
+                }
+            }
+        }
+        for link in tables(t.get("link")) {
+            let path = self.root.join(self.sub(str_of(link, "path")));
+            let want = PathBuf::from(self.sub(str_of(link, "target")));
+            match std::fs::read_link(&path) {
+                Ok(got) if got == want => {}
+                Ok(got) => errs.push(format!(
+                    "{at}: {} links to {}, want {}",
+                    path.display(),
+                    got.display(),
+                    want.display()
+                )),
+                Err(e) => errs.push(format!("{at}: {} is not a link: {e}", path.display())),
+            }
+        }
         for j in tables(t.get("json")) {
             let path = PathBuf::from(self.sub(str_of(j, "path")));
             let want: serde_json::Value = match serde_json::from_str(&self.sub(str_of(j, "equals")))
@@ -254,14 +298,13 @@ fn run_example(dir: &Path) -> Result<(), String> {
     let expect: Value = read_toml(&dir.join("expect.toml"))?;
     let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
     let root = tmp.path().canonicalize().unwrap();
-    for entry in std::fs::read_dir(dir).unwrap().filter_map(|e| e.ok()) {
-        if entry.file_name() != "expect.toml" && entry.path().is_file() {
-            std::fs::copy(entry.path(), root.join(entry.file_name())).unwrap();
-        }
-    }
+    copy_example(dir, &root);
     let setup = expect.get("setup");
     for d in strings(setup.and_then(|s| s.get("dirs"))) {
         std::fs::create_dir_all(root.join(d)).unwrap();
+    }
+    for name in strings(setup.and_then(|s| s.get("git"))) {
+        make_remote(&root, name);
     }
     let stubs = strings(setup.and_then(|s| s.get("stubs")))
         .into_iter()
@@ -380,6 +423,21 @@ fn run_example(dir: &Path) -> Result<(), String> {
                         errs.push(format!("{at}: stdout lacks {want:?}: {stdout}"));
                     }
                 }
+                for unwanted in strings(step.get("stdout_absent")) {
+                    if stdout.contains(unwanted) {
+                        errs.push(format!("{at}: stdout has {unwanted:?}: {stdout}"));
+                    }
+                }
+            }
+            Some("new-workspace") => {
+                // A workspace made by hand, outside the ranch file.
+                let label = str_of(step, "workspace");
+                ctx.server
+                    .rpc(
+                        "workspace.create",
+                        json!({"cwd": root, "label": label, "focus": false}),
+                    )
+                    .map_err(|e| format!("{at}: {e:#}"))?;
             }
             Some("type") => {
                 let (wl, tl) = (str_of(step, "workspace"), str_of(step, "tab"));
@@ -562,4 +620,57 @@ fn strings(v: Option<&Value>) -> Vec<&str> {
 
 fn str_of<'a>(t: &'a toml::Table, key: &str) -> &'a str {
     t.get(key).and_then(Value::as_str).unwrap_or("<missing>")
+}
+
+/// Copy an example folder to the temp root, subfolders too, without
+/// `expect.toml`.
+fn copy_example(from: &Path, to: &Path) {
+    for entry in std::fs::read_dir(from).unwrap().filter_map(|e| e.ok()) {
+        let (src, dst) = (entry.path(), to.join(entry.file_name()));
+        if src.is_dir() {
+            std::fs::create_dir_all(&dst).unwrap();
+            copy_example(&src, &dst);
+        } else if entry.file_name() != "expect.toml" {
+            std::fs::copy(&src, &dst).unwrap();
+        }
+    }
+}
+
+/// A local bare repo at `<root>/remotes/<name>.git`: `README.md` on `main`,
+/// and `DEV.md` on a `dev` branch.
+fn make_remote(root: &Path, name: &str) {
+    let work = root.join(".remote-src").join(name);
+    std::fs::create_dir_all(&work).unwrap();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args([
+                "-c",
+                "user.name=test",
+                "-c",
+                "user.email=test@example.com",
+                "-c",
+                "init.defaultBranch=main",
+            ])
+            .args(args)
+            .current_dir(&work)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    git(&["init", "--quiet"]);
+    std::fs::write(work.join("README.md"), format!("# {name}\n")).unwrap();
+    git(&["add", "README.md"]);
+    git(&["commit", "--quiet", "-m", "init"]);
+    git(&["checkout", "--quiet", "-b", "dev"]);
+    std::fs::write(work.join("DEV.md"), "dev branch\n").unwrap();
+    git(&["add", "DEV.md"]);
+    git(&["commit", "--quiet", "-m", "dev"]);
+    git(&["checkout", "--quiet", "main"]);
+    let bare = root.join("remotes").join(format!("{name}.git"));
+    std::fs::create_dir_all(bare.parent().unwrap()).unwrap();
+    git(&["clone", "--quiet", "--bare", ".", bare.to_str().unwrap()]);
 }

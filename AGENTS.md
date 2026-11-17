@@ -21,9 +21,12 @@ Notes for contributors and coding agents.
 | `src/run.rs` | `ranch run`: become the pane's program |
 | `src/state.rs` | Pane id → program, per herdr session, in the plugin state folder |
 | `src/herdr.rs` | herdr socket client |
+| `src/repo.rs` | Repos: source cache, checkouts, `.env` link, `.env.local` render, local excludes |
+| `src/ports.rs` | Port registry: stable ports per workspace |
+| `src/tokens.rs` | `{namespace.name}` token replacement |
 | `crates/herdr-testkit` | Throwaway herdr servers for tests; `tests/herdr_facts.rs` pins herdr behavior ranch depends on |
 | `docs/examples/` | One folder per feature: `ranch.toml` (user docs) + `expect.toml` (expected result) |
-| `tests/` | `examples.rs` (runs every example), `commands.rs` (plan, status, export round trip), `manifest.rs`, `live_claude.rs` (ignored by default) |
+| `tests/` | `examples.rs` (runs every example; makes local git remotes for repo examples), `commands.rs` (plan, status, export round trips), `manifest.rs`, `live_claude.rs` (ignored by default) |
 
 ## Commands
 

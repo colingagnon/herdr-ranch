@@ -247,8 +247,8 @@ For a `claude` that someone types by hand in a pane, for example after a cold re
 
 ### 9.3 No identity: quarantine
 
-- In a pane of a workspace that ranch manages, with no agent identity: the wrapper adds `--settings <state>/agents/_quarantine.settings.json` (`autoMemoryDirectory = ~/.claude/agent-memory/_quarantine`). It prints a warning and sets `CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX=unassigned`. **Tested** (example 12).
-- In a workspace that ranch does not manage: unchanged. **Tested** (example 12).
+- In a pane of a workspace in the ranch file (one that `apply` created or matched), with no agent identity: the wrapper adds `--settings <state>/agents/_quarantine.settings.json` (`autoMemoryDirectory = ~/.claude/agent-memory/_quarantine`). It prints a warning and sets `CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX=unassigned`. **Tested** (example 12).
+- In a workspace that is not in the ranch file: unchanged. **Tested** (example 12).
 - `ranch status` lists quarantine notes for the operator to sort.
 
 ### 9.4 Shared knowledge
@@ -364,3 +364,87 @@ Open:
 | `[[events]] on = "workspace.focused"` is not in herdr's plugin docs (they list only `worktree.created`). A herdr release could change or remove it. | Programs no longer start on focus. Programs that already run are not affected. | A fact test (`event_hook_runs_on_workspace_focus`) fails at once on a herdr build without it; run the default suite against each new herdr release. Fallback design: one long-running listener that subscribes to `workspace.focused` on the socket (documented socket API; built and tested in an earlier prototype). When ranch has users, open an issue with herdr to ask that the event be documented and kept. |
 | Typed start lines depend on the shell's history settings | Without `ignorespace`, the short ` ranch run` line appears in history | Document the shell setting. The line is short and holds no secrets: argv and env stay in ranch state. |
 | `resume_agents_on_restore = false` is a per-user herdr setting | Agents that ranch does not manage also lose eager native resume | Document; `ranch status` warns when it is not set. |
+
+## 17. Repos, env files and ports
+
+Issue #1. Decided 2026-11-16: in scope for 0.1.0. **Tested**: examples 14 (repos), 15 (env files), 16 (ports), e11–e14 (errors); `tests/commands.rs` (status drift, export round trip); unit tests for tokens, ports and URLs.
+
+### 17.1 Layout
+
+Everything lives beside `ranch.toml`, so a setup is one portable folder:
+
+```
+<setup>/                           the folder of ranch.toml
+  ranch.toml
+  env/<repo>/.env                  shared env per repo (operator-owned; secrets live here)
+  env/<repo>/.env.local            template with tokens (optional)
+  checkouts/<repo>/                ranch's source cache: a clone that nobody works in
+
+<workspace cwd>/<path>/            the workspace's own checkout of the repo
+  .env        -> <setup>/env/<repo>/.env          symlink
+  .env.local                       rendered from the template for this workspace
+```
+
+Tools such as Vite, Next.js and dotenv-flow load `.env` and then `.env.local`, and `.env.local` wins: shared values in `.env`, per-workspace values in `.env.local`.
+
+### 17.2 Config
+
+```toml
+[[repo]]
+name = "app"
+url = "git@github.com:org/app.git"     # anything `git clone` accepts; ./ or ../ is relative to ranch.toml
+ref = "main"                           # optional; default: the remote's default branch
+ports = { web = [3000, 3099] }         # optional; name = [from, to]
+
+[[workspace]]
+label = "web"
+cwd = "~/work/web"                     # created by apply when the workspace has repos
+repos = ["app", { name = "api", path = "backend" }]   # path default: the repo name
+vars = { db = "web_dev" }              # tokens {var.<name>}
+env = { NODE_ENV = "development" }     # inherited by every tab and pane
+
+  [[workspace.tab]]
+  label = "dev"
+  repo = "app"                         # cwd = this workspace's checkout of app
+  command = ["npm", "run", "dev"]
+  env = { PORT = "{port.web}" }
+```
+
+Checks (in addition to §5.4): repo names are unique and slugs; a workspace uses only defined repos, each once; checkout paths are unique in a workspace; port names are unique across all repos, ranges are valid (`from <= to`, non-zero); a workspace with ports needs a slug id; `repo` and `cwd` are not both set on one node; a token with a known namespace and an unknown name is an error.
+
+### 17.3 Tokens
+
+One syntax: `{namespace.name}`.
+
+| Token | Value |
+|---|---|
+| `{port.<name>}` | This workspace's port with that name |
+| `{workspace.id}`, `{workspace.label}`, `{workspace.cwd}` | The workspace |
+| `{repo.<name>.path}` | Absolute path of this workspace's checkout |
+| `{var.<name>}` | A value from the workspace's `vars` |
+| `{session_id}` | The agent's native session (`resume` only; resolved at start) |
+
+Tokens work in `.env.local` templates, `env` values, `command` and `resume`. Braces that do not hold a known token stay as they are, so `${HOME}` and JSON are safe. Values are resolved when a program starts (`ranch run`) and when `apply` renders `.env.local`; the state and `export` keep the tokens as written.
+
+### 17.4 Behavior
+
+Repos, at `apply`, before the tabs:
+1. Cache: `checkouts/<repo>` is cloned when missing, and fetched when it exists. Only the cache is fetched.
+2. A missing workspace checkout: `git clone --reference-if-able <cache> --dissociate <url> <path>`, then `git checkout <ref>` when `ref` is set.
+3. An existing checkout is never changed. `status` reports drift: not a git repo, another `origin` URL, uncommitted changes.
+4. git runs with the operator's credentials and `GIT_TERMINAL_PROMPT=0`: a missing credential fails at once with git's message.
+
+Env files, at each `apply`, per checkout:
+- `.env`: a symlink to `env/<repo>/.env`. A missing target is created empty. An existing regular file or a link elsewhere is left alone and reported.
+- `.env.local`: rendered from `env/<repo>/.env.local`, with a first line `# Generated by ranch from env/<repo>/.env.local. Edit the template, not this file.` No template: no file.
+- `.env` and `.env.local` are added to the checkout's `.git/info/exclude` (local, never pushed).
+- ranch never reads values from `.env`.
+
+Ports:
+- Registry `<state dir>/ports.json`: `<workspace id>/<name>` -> port. A port stays with its workspace.
+- A new port: the lowest port in the repo's range that is not in the registry and that can be bound on 127.0.0.1.
+- A full range is an error that names the repo and the range.
+- Per OS user: two OS users on one machine need ranges that do not overlap.
+- `plan` and `check` allocate in memory only; `apply` saves the registry.
+
+`plan` lists `clone` and `allocate` lines. `status` lists each checkout (ok, missing, drift), each port (free or in use), and `.env` problems. `export` writes `[[repo]]`, `repos`, `vars` and workspace `env` from state, and `repo = "<name>"` for tabs in a checkout.

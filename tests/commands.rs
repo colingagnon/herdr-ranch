@@ -293,3 +293,157 @@ fn export_round_trips_and_notes_unmanaged_panes() {
     assert_eq!(shape(&b.topology().unwrap()), shape(&a.topology().unwrap()));
     assert_eq!(programs(&b), programs(&a));
 }
+
+const WITH_REPOS: &str = r#"
+[[repo]]
+name = "app"
+url = "./remotes/app.git"
+ref = "dev"
+ports = { web = [44100, 44199] }
+
+[[workspace]]
+label = "Web Team"
+id = "web"
+cwd = "work"
+repos = [{ name = "app", path = "frontend" }]
+vars = { db = "web_dev" }
+env = { NODE_ENV = "development" }
+
+  [[workspace.tab]]
+  label = "dev"
+  repo = "app"
+  command = ["sh", "-c", "true"]
+  env = { PORT = "{port.web}" }
+
+  [[workspace.tab]]
+  label = "shell"
+"#;
+
+/// A local bare repo at `<root>/remotes/<name>.git` with `main` and `dev`.
+fn remote(root: &Path, name: &str) {
+    let src = root.join(".src").join(name);
+    std::fs::create_dir_all(&src).unwrap();
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@example.com",
+                "-c",
+                "init.defaultBranch=main",
+            ])
+            .args(args)
+            .current_dir(&src)
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "git {args:?}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    git(&["init", "--quiet"]);
+    std::fs::write(src.join("README.md"), "x\n").unwrap();
+    git(&["add", "."]);
+    git(&["commit", "--quiet", "-m", "init"]);
+    git(&["branch", "dev"]);
+    let bare = root.join("remotes").join(format!("{name}.git"));
+    std::fs::create_dir_all(bare.parent().unwrap()).unwrap();
+    git(&["clone", "--quiet", "--bare", ".", bare.to_str().unwrap()]);
+}
+
+#[test]
+fn export_round_trips_repos_ports_vars_and_env() {
+    let a = TestServer::start().unwrap();
+    let dir = project(WITH_REPOS, &[]);
+    remote(dir.path(), "app");
+    ok(&ranch(&a, dir.path(), &["apply"]));
+
+    let exported = ok(&ranch(&a, dir.path(), &["export"]));
+    let root = dir.path().canonicalize().unwrap();
+    assert!(
+        exported.contains(&format!("url = \"{}/remotes/app.git\"", root.display())),
+        "relative url resolved:\n{exported}"
+    );
+    assert!(
+        exported.contains("repos = [{ name = \"app\", path = \"frontend\" }]"),
+        "{exported}"
+    );
+    assert!(
+        exported.contains("repo = \"app\""),
+        "tab in a checkout:\n{exported}"
+    );
+    assert!(
+        !exported.contains("NODE_ENV = \"development\" }\n  command"),
+        "workspace env is not repeated per pane:\n{exported}"
+    );
+
+    // Export elsewhere, then apply it on a fresh server.
+    let out = tempfile::tempdir().unwrap();
+    let file = out.path().join("ranch.toml");
+    std::fs::write(&file, &exported).unwrap();
+    let b = TestServer::start().unwrap();
+    ok(&ranch(&b, out.path(), &["apply"]));
+    assert_eq!(shape(&b.topology().unwrap()), shape(&a.topology().unwrap()));
+    assert_eq!(programs(&b), programs(&a));
+
+    let declared = |s: &TestServer| -> Value {
+        let path = s
+            .home()
+            .join(".local/state/herdr/plugins/colingagnon.ranch/sessions/t/state.json");
+        let state: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        state["workspaces"]
+            .as_object()
+            .unwrap()
+            .values()
+            .map(|w| w["declared"].clone())
+            .collect()
+    };
+    assert_eq!(
+        declared(&b),
+        declared(&a),
+        "repos, vars, env and id survive the round trip"
+    );
+}
+
+#[test]
+fn status_reports_checkouts_ports_and_drift() {
+    let server = TestServer::start().unwrap();
+    let dir = project(WITH_REPOS, &[]);
+    remote(dir.path(), "app");
+    ok(&ranch(&server, dir.path(), &["apply"]));
+
+    let status = |server: &TestServer| -> Value {
+        serde_json::from_str(&ok(&ranch(server, dir.path(), &["status", "--json"]))).unwrap()
+    };
+    let s = status(&server);
+    assert_eq!(s["checkouts"][0]["repo"], "app");
+    assert_eq!(s["checkouts"][0]["health"], "ok", "{}", s["checkouts"]);
+    assert_eq!(s["checkouts"][0]["env_link"], true);
+    assert_eq!(s["ports"][0]["key"], "web/web");
+
+    // Point origin elsewhere: status reports drift, and apply leaves it alone.
+    let checkout = dir.path().join("work/frontend");
+    let out = std::process::Command::new("git")
+        .args([
+            "remote",
+            "set-url",
+            "origin",
+            "https://example.com/other.git",
+        ])
+        .current_dir(&checkout)
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let s = status(&server);
+    assert_eq!(
+        s["checkouts"][0]["health"]["other_remote"],
+        "https://example.com/other.git"
+    );
+    assert!(
+        s["problems"].to_string().contains("origin is"),
+        "{}",
+        s["problems"]
+    );
+}

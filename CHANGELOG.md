@@ -18,4 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ranch status`: hooks, herdr setting, pane states, agent memory, orphans, quarantine, wrapper, problems; `--json`.
 - `ranch export`: a ranch file from the live server; managed panes exact, other panes as comments with suggestions.
 - `--session` on all commands; state is kept per herdr session.
+- Repos (`[[repo]]`, workspace `repos`, tab `repo`): one checkout per workspace, cloned from a source cache; existing checkouts are never changed (#1).
+- Env files: a shared `env/<repo>/.env` linked into each checkout, and a per-workspace `.env.local` rendered from `env/<repo>/.env.local` (#1).
+- Ports: stable ports per workspace from each repo's ranges (#1).
+- Tokens: `{port.*}`, `{workspace.*}`, `{repo.*.path}`, `{var.*}` in commands, env values and templates; workspace `vars` and `env` (#1).
 - `herdr-testkit`: throwaway herdr servers for tests, and pinned herdr facts.

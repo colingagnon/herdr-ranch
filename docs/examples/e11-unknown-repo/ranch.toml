@@ -1,0 +1,7 @@
+# Error: a workspace uses a repo that no [[repo]] defines.
+[[workspace]]
+label = "web"
+cwd = "web"
+repos = ["nope"]
+  [[workspace.tab]]
+  label = "main"

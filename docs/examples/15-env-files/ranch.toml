@@ -1,0 +1,43 @@
+# Env files per repo: one shared .env, and a .env.local per workspace.
+#
+# Beside this file, env/<repo>/ holds the repo's env files:
+# - env/<repo>/.env is shared. Each checkout gets .env as a link to it.
+#   Put values that are the same everywhere here, and secrets: ranch never
+#   reads it.
+# - env/<repo>/.env.local is a template. Each checkout gets its own
+#   .env.local, rendered with that workspace's tokens. Edit the template,
+#   not the rendered file: `apply` writes it again.
+#
+# Tools such as Vite, Next.js and dotenv-flow load .env, then .env.local,
+# and .env.local wins.
+#
+# Tokens: {workspace.id}, {workspace.label}, {workspace.cwd},
+# {repo.<name>.path}, {var.<name>} (from `vars`), {port.<name>} (see
+# 16-ports). Other braces, such as ${HOME}, stay as they are.
+#
+# ranch adds .env and .env.local to each checkout's .git/info/exclude, so
+# they are never committed by accident.
+
+[[repo]]
+name = "app"
+url = "./remotes/app.git"
+
+[[workspace]]
+label = "alpha"
+cwd = "alpha"
+repos = ["app"]
+vars = { db = "alpha_dev" }
+
+  [[workspace.tab]]
+  label = "app"
+  repo = "app"
+
+[[workspace]]
+label = "beta"
+cwd = "beta"
+repos = ["app"]
+vars = { db = "beta_dev" }
+
+  [[workspace.tab]]
+  label = "app"
+  repo = "app"

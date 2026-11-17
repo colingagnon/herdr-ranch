@@ -13,9 +13,11 @@ use anyhow::{Context, Result};
 use serde_json::{Value, json};
 use toml::{Table, Value as Toml};
 
+use crate::config::RepoUse;
 use crate::config::{Memory, Start};
 use crate::diff;
 use crate::herdr::Client;
+use crate::plan::WorkspaceDecl;
 use crate::plan::is_slug;
 use crate::state::{ManagedPane, State};
 
@@ -32,6 +34,49 @@ pub fn export(client: &Client) -> Result<String> {
         client.session(),
         env!("CARGO_PKG_VERSION")
     )?;
+
+    for repo in state.repos.values() {
+        // A relative url is relative to the original ranch file; the export
+        // may live elsewhere, so it gets the resolved url from a checkout.
+        let relative = repo.url.starts_with("./") || repo.url.starts_with("../");
+        let resolved = state
+            .workspaces
+            .values()
+            .flat_map(|w| &w.checkouts)
+            .find(|c| c.repo == repo.name)
+            .map(|c| c.url.as_str());
+        let url = if relative {
+            resolved.unwrap_or(&repo.url)
+        } else {
+            &repo.url
+        };
+        writeln!(
+            out,
+            "[[repo]]\nname = {}\nurl = {}",
+            Toml::from(repo.name.as_str()),
+            Toml::from(url)
+        )?;
+        if let Some(git_ref) = &repo.git_ref {
+            writeln!(out, "ref = {}", Toml::from(git_ref.as_str()))?;
+        }
+        if !repo.ports.is_empty() {
+            let ports: Table = repo
+                .ports
+                .iter()
+                .map(|(name, [from, to])| {
+                    (
+                        name.clone(),
+                        Toml::Array(vec![
+                            Toml::from(i64::from(*from)),
+                            Toml::from(i64::from(*to)),
+                        ]),
+                    )
+                })
+                .collect();
+            writeln!(out, "ports = {}", Toml::Table(ports))?;
+        }
+        writeln!(out)?;
+    }
 
     let mut ws_labels = BTreeSet::new();
     for (label, ws_id) in diff::live_workspaces(client)? {
@@ -52,14 +97,31 @@ pub fn export(client: &Client) -> Result<String> {
             let layout = client.call("layout.export", json!({ "tab_id": tab_id }))?;
             layouts.push((tab_label.clone(), layout["layout"]["root"].clone()));
         }
-        let Some(ws_cwd) = layouts.iter().find_map(|(_, root)| first_cwd(root)) else {
+        let managed = state.workspaces.get(&ws_id);
+        // A managed workspace's folder is in state; the first pane may be in
+        // a checkout. Otherwise use the first pane's folder.
+        let ws_cwd = managed
+            .and_then(|m| m.tokens.get("workspace.cwd").cloned())
+            .or_else(|| layouts.iter().find_map(|(_, root)| first_cwd(root)));
+        let Some(ws_cwd) = ws_cwd else {
             continue; // a workspace with no panes
         };
         let ws_cwd = PathBuf::from(ws_cwd);
+        let declared = managed.map(|m| m.declared.clone()).unwrap_or_default();
+        let checkouts: Vec<(PathBuf, String)> = managed
+            .into_iter()
+            .flat_map(|m| &m.checkouts)
+            .map(|c| (c.path.clone(), c.repo.clone()))
+            .collect();
 
         let label = unique(&mut ws_labels, &label);
         writeln!(out, "[[workspace]]\nlabel = {}", Toml::from(label.as_str()))?;
-        if let Some(id) = workspace_id(&state, &ws_id).filter(|id| *id != label) {
+        if let Some(id) = declared
+            .id
+            .as_deref()
+            .or_else(|| workspace_id(&state, &ws_id))
+            .filter(|id| *id != label)
+        {
             writeln!(out, "id = {}", Toml::from(id))?;
         }
         writeln!(
@@ -67,6 +129,7 @@ pub fn export(client: &Client) -> Result<String> {
             "cwd = {}",
             Toml::from(display_path(&ws_cwd, home.as_deref()))
         )?;
+        workspace_keys(&mut out, &declared)?;
 
         let mut tab_labels = BTreeSet::new();
         for (tab_label, root) in &layouts {
@@ -78,6 +141,8 @@ pub fn export(client: &Client) -> Result<String> {
                 notes: &mut notes,
                 tab: tab_label,
                 panes: 0,
+                checkouts: &checkouts,
+                ws_env: &declared.env,
             };
             let table = node(&mut ctx, root, &ws_cwd, true)?;
             let tab_label = unique(&mut tab_labels, tab_label);
@@ -122,6 +187,40 @@ struct Ctx<'a> {
     tab: &'a str,
     /// Panes seen so far in this tab, for note numbering.
     panes: usize,
+    /// The workspace's checkouts: path and repo name.
+    checkouts: &'a [(PathBuf, String)],
+    /// The workspace env, which panes inherit and need not repeat.
+    ws_env: &'a std::collections::BTreeMap<String, String>,
+}
+
+/// The workspace-level keys: `repos`, `vars`, `env`.
+fn workspace_keys(out: &mut String, declared: &WorkspaceDecl) -> Result<()> {
+    if !declared.repos.is_empty() {
+        let repos: Vec<Toml> = declared
+            .repos
+            .iter()
+            .map(|r| match r {
+                RepoUse::Name(name) => Toml::from(name.as_str()),
+                RepoUse::Full { .. } => {
+                    let mut t = Table::new();
+                    t.insert("name".into(), Toml::from(r.name()));
+                    t.insert("path".into(), Toml::from(r.path()));
+                    Toml::Table(t)
+                }
+            })
+            .collect();
+        writeln!(out, "repos = {}", Toml::Array(repos))?;
+    }
+    for (key, map) in [("vars", &declared.vars), ("env", &declared.env)] {
+        if !map.is_empty() {
+            let table: Table = map
+                .iter()
+                .map(|(k, v)| (k.clone(), Toml::from(v.as_str())))
+                .collect();
+            writeln!(out, "{key} = {}", Toml::Table(table))?;
+        }
+    }
+    Ok(())
 }
 
 /// A herdr layout node as ranch-file keys. `root`: the tab's root node,
@@ -158,11 +257,13 @@ fn node(ctx: &mut Ctx, node: &Value, parent_cwd: &Path, root: bool) -> Result<Ta
     if !root && let Some(label) = label {
         t.insert("label".into(), Toml::from(label));
     }
-    if let Some(cwd) = node["cwd"]
-        .as_str()
-        .map(Path::new)
-        .filter(|c| *c != parent_cwd)
+    let cwd = node["cwd"].as_str().map(Path::new);
+    if let Some(repo) = cwd
+        .and_then(|c| ctx.checkouts.iter().find(|(path, _)| path == c))
+        .map(|(_, repo)| repo)
     {
+        t.insert("repo".into(), Toml::from(repo.as_str()));
+    } else if let Some(cwd) = cwd.filter(|c| *c != parent_cwd) {
         let shown = cwd.strip_prefix(parent_cwd).map_or_else(
             |_| display_path(cwd, ctx.home),
             |rel| rel.display().to_string(),
@@ -170,14 +271,14 @@ fn node(ctx: &mut Ctx, node: &Value, parent_cwd: &Path, root: bool) -> Result<Ta
         t.insert("cwd".into(), Toml::from(shown));
     }
     match ctx.state.panes.get(pane_id) {
-        Some(managed) => program(&mut t, managed),
+        Some(managed) => program(&mut t, managed, ctx.ws_env),
         None => note_unmanaged(ctx, pane_id, label)?,
     }
     Ok(t)
 }
 
 /// The keys of a managed pane's program.
-fn program(t: &mut Table, pane: &ManagedPane) {
+fn program(t: &mut Table, pane: &ManagedPane, ws_env: &std::collections::BTreeMap<String, String>) {
     let p = &pane.program;
     if let Some(agent) = &p.agent {
         t.insert("agent".into(), Toml::from(agent.slug()));
@@ -198,12 +299,14 @@ fn program(t: &mut Table, pane: &ManagedPane) {
     if p.start == Start::Eager {
         t.insert("start".into(), Toml::from("eager"));
     }
-    if !p.env.is_empty() {
-        let env: Table = p
-            .env
-            .iter()
-            .map(|(k, v)| (k.clone(), Toml::from(v.as_str())))
-            .collect();
+    // The workspace env is written once, at workspace level.
+    let env: Table = p
+        .env
+        .iter()
+        .filter(|(k, v)| ws_env.get(*k) != Some(*v))
+        .map(|(k, v)| (k.clone(), Toml::from(v.as_str())))
+        .collect();
+    if !env.is_empty() {
         t.insert("env".into(), Toml::Table(env));
     }
 }

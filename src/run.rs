@@ -9,9 +9,10 @@ use serde_json::json;
 use crate::agent;
 use crate::herdr::Client;
 use crate::state::State;
+use crate::tokens::{self, SESSION_ID};
 
-/// The argv and env of this pane's program (`HERDR_PANE_ID`). Uses
-/// `resume` when herdr holds an agent session for the pane.
+/// The argv and env of this pane's program (`HERDR_PANE_ID`), with tokens
+/// resolved. Uses `resume` when herdr holds an agent session for the pane.
 pub fn target(client: &Client) -> Result<(Vec<String>, BTreeMap<String, String>)> {
     let pane_id = std::env::var("HERDR_PANE_ID").context("`ranch run` runs inside a herdr pane")?;
     let state = State::load(client.session())?;
@@ -22,14 +23,15 @@ pub fn target(client: &Client) -> Result<(Vec<String>, BTreeMap<String, String>)
     let info = client.call("pane.get", json!({ "pane_id": pane_id }))?;
     let info = info.get("pane").unwrap_or(&info);
     let session = info["agent_session"]["value"].as_str();
+    let values = state.tokens(&pane.workspace_id);
     let argv = match (&pane.program.resume, session) {
-        (Some(resume), Some(id)) => resume
-            .iter()
-            .map(|a| a.replace("{session_id}", id))
+        (Some(resume), Some(id)) => tokens::render_all(resume, &values)?
+            .into_iter()
+            .map(|a| a.replace(SESSION_ID, id))
             .collect(),
-        _ => pane.program.command.clone(),
+        _ => tokens::render_all(&pane.program.command, &values)?,
     };
-    let env = pane.program.env.clone();
+    let env = tokens::render_env(&pane.program.env, &values)?;
     match &pane.program.agent {
         Some(agent) => agent::launch(agent, argv, env),
         None => Ok((argv, env)),

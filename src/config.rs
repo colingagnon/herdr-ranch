@@ -21,6 +21,63 @@ pub struct Config {
     /// The workspaces, in sidebar order.
     #[serde(rename = "workspace", default)]
     pub workspaces: Vec<Workspace>,
+    /// Git repos that workspaces can use.
+    #[serde(rename = "repo", default)]
+    pub repos: Vec<Repo>,
+}
+
+/// A git repo, defined once for any workspace to use.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Repo {
+    /// Slug, unique in the file. Also the folder name in `env/` and
+    /// `checkouts/`.
+    pub name: String,
+    /// Anything `git clone` accepts. `./` or `../` is relative to the ranch
+    /// file's folder.
+    pub url: String,
+    /// Branch, tag or commit for new checkouts. Default: the remote's
+    /// default branch.
+    #[serde(rename = "ref", default, skip_serializing_if = "Option::is_none")]
+    pub git_ref: Option<String>,
+    /// Named port ranges: `name = [from, to]`. Each workspace that uses the
+    /// repo gets one port per name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ports: BTreeMap<String, [u16; 2]>,
+}
+
+/// A workspace's use of a repo: its name, or a name and a path.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum RepoUse {
+    /// The repo name; the checkout path is the name.
+    Name(String),
+    /// The repo name and a checkout path.
+    Full {
+        /// The repo name.
+        name: String,
+        /// Checkout path, relative to the workspace cwd. Default: the name.
+        path: Option<String>,
+    },
+}
+
+impl RepoUse {
+    /// The repo name.
+    pub fn name(&self) -> &str {
+        match self {
+            RepoUse::Name(name) | RepoUse::Full { name, .. } => name,
+        }
+    }
+
+    /// The checkout path, relative to the workspace cwd.
+    pub fn path(&self) -> &str {
+        match self {
+            RepoUse::Name(name) | RepoUse::Full { name, path: None } => name,
+            RepoUse::Full {
+                path: Some(path), ..
+            } => path,
+        }
+    }
 }
 
 /// A herdr workspace.
@@ -33,7 +90,17 @@ pub struct Workspace {
     /// slug.
     pub id: Option<String>,
     /// Relative paths start at the ranch file's folder. `~` is HOME.
+    /// Created by `apply` when the workspace has repos.
     pub cwd: String,
+    /// The repos this workspace checks out.
+    #[serde(default)]
+    pub repos: Vec<RepoUse>,
+    /// Extra tokens: `{var.<name>}`.
+    #[serde(default)]
+    pub vars: BTreeMap<String, String>,
+    /// Env inherited by every tab and pane of the workspace.
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
     /// The tabs, in order.
     #[serde(rename = "tab", default)]
     pub tabs: Vec<Tab>,
@@ -50,6 +117,8 @@ pub struct Tab {
     pub label: String,
     /// Relative paths start at the workspace cwd.
     pub cwd: Option<String>,
+    /// See [`Node::repo`].
+    pub repo: Option<String>,
     /// Env for the programs in this tab.
     #[serde(default)]
     pub env: BTreeMap<String, String>,
@@ -80,6 +149,7 @@ impl Tab {
         Node {
             label: None,
             cwd: self.cwd.clone(),
+            repo: self.repo.clone(),
             env: self.env.clone(),
             command: self.command.clone(),
             start: self.start,
@@ -102,6 +172,8 @@ pub struct Node {
     pub label: Option<String>,
     /// Relative paths start at the parent's cwd.
     pub cwd: Option<String>,
+    /// Run in this workspace's checkout of a repo (instead of `cwd`).
+    pub repo: Option<String>,
     /// Env for the program. A split's env reaches its children.
     #[serde(default)]
     pub env: BTreeMap<String, String>,

@@ -1,6 +1,6 @@
 //! `ranch apply`: make the server match the file, by adding only.
 
-use anyhow::{Result, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
 use crate::config::Start;
@@ -8,7 +8,7 @@ use crate::diff::{self, Diff};
 use crate::herdr::{self, Client};
 use crate::hooks;
 use crate::plan::Plan;
-use crate::state::{ManagedPane, State};
+use crate::state::{ManagedPane, ManagedWorkspace, State};
 
 /// Apply `plan` to the server and return what it did (see [`diff::diff`]).
 ///
@@ -27,6 +27,19 @@ pub fn apply(client: &Client, plan: &Plan) -> Result<Diff> {
     let mut first_new = None;
 
     for (ws, live) in plan.workspaces.iter().zip(&diff.live) {
+        // Folder, checkouts and env files first: tabs may run inside them.
+        if ws.create_cwd {
+            std::fs::create_dir_all(&ws.cwd)
+                .with_context(|| format!("create {}", ws.cwd.display()))?;
+        }
+        for checkout in &ws.checkouts {
+            checkout
+                .ensure()
+                .with_context(|| format!("workspace {:?}, repo {:?}", ws.label, checkout.repo))?;
+            for note in checkout.write_env_files(&ws.tokens)? {
+                eprintln!("ranch: {note}");
+            }
+        }
         let (ws_id, root_tab, live_tabs) = match live {
             Some(live) => (live.id.clone(), None, live.tabs.as_slice()),
             None => {
@@ -71,7 +84,20 @@ pub fn apply(client: &Client, plan: &Plan) -> Result<Diff> {
         if let Some(root_tab) = root_tab {
             client.call("tab.close", json!({ "tab_id": root_tab }))?;
         }
+        state.workspaces.insert(
+            ws_id,
+            ManagedWorkspace {
+                label: ws.label.clone(),
+                tokens: ws.tokens.clone(),
+                checkouts: ws.checkouts.clone(),
+                declared: ws.declared.clone(),
+            },
+        );
     }
+    for repo in &plan.repos {
+        state.repos.insert(repo.name.clone(), repo.clone());
+    }
+    plan.ports.save()?;
     state.save(session)?;
 
     let focused = focused_before.or(first_new);

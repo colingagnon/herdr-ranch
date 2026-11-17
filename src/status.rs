@@ -11,6 +11,8 @@ use crate::agent::AgentRef;
 use crate::agent::claude::{self, MEMORY_ROOT, QUARANTINE};
 use crate::config::{AgentKind, Memory, Start};
 use crate::herdr::Client;
+use crate::ports::{self, Registry};
+use crate::repo::Health;
 use crate::state::{self, State};
 use crate::{hooks, paths};
 
@@ -35,6 +37,10 @@ pub struct Status {
     pub quarantine: Vec<PathBuf>,
     /// The `claude` wrapper.
     pub wrapper: Wrapper,
+    /// The workspaces' checkouts.
+    pub checkouts: Vec<CheckoutStatus>,
+    /// The workspaces' ports.
+    pub ports: Vec<PortStatus>,
     /// One line per problem found. Empty when all is well.
     pub problems: Vec<String>,
 }
@@ -117,6 +123,33 @@ pub struct Wrapper {
     pub is_ranch: bool,
 }
 
+/// A workspace's checkout of a repo.
+#[derive(Debug, Serialize)]
+pub struct CheckoutStatus {
+    /// Workspace label.
+    pub workspace: String,
+    /// Repo name.
+    pub repo: String,
+    /// Checkout path.
+    pub path: PathBuf,
+    /// Present, missing, or drifted.
+    pub health: Health,
+    /// Whether `.env` is ranch's link to the shared env file.
+    pub env_link: bool,
+}
+
+/// A workspace's port.
+#[derive(Debug, Serialize)]
+pub struct PortStatus {
+    /// `<workspace id>/<name>`
+    pub key: String,
+    /// The port.
+    pub port: u16,
+    /// Whether something listens on it now (for example the workspace's
+    /// own server).
+    pub in_use: bool,
+}
+
 /// Gather the status of `client`'s session.
 pub fn status(client: &Client) -> Result<Status> {
     let session = client.session().to_owned();
@@ -184,6 +217,8 @@ pub fn status(client: &Client) -> Result<Status> {
     }
     let orphaned_memory = orphans(home.as_deref())?;
     let quarantine = quarantine_notes(home.as_deref());
+    let checkouts = checkout_status(&state, &mut problems);
+    let ports = port_status(&state)?;
     if !quarantine.is_empty() {
         problems.push(format!(
             "{} note(s) in the memory quarantine; sort them into agent folders",
@@ -205,6 +240,8 @@ pub fn status(client: &Client) -> Result<Status> {
         orphaned_memory,
         quarantine,
         wrapper: wrapper_status(),
+        checkouts,
+        ports,
         problems,
     })
 }
@@ -397,6 +434,60 @@ impl Status {
     }
 }
 
+/// Health of every checkout in the session.
+fn checkout_status(state: &State, problems: &mut Vec<String>) -> Vec<CheckoutStatus> {
+    let mut out = Vec::new();
+    for ws in state.workspaces.values() {
+        for c in &ws.checkouts {
+            let health = c.health();
+            let env_link = c.env_link_ok();
+            let at = format!("{} / {} ({})", ws.label, c.repo, c.path.display());
+            match &health {
+                Health::Missing => problems.push(format!("{at}: missing; run `ranch apply`")),
+                Health::NotGit => problems.push(format!("{at}: not a git repo")),
+                Health::OtherRemote(url) => problems.push(format!(
+                    "{at}: origin is {url:?}, the file says {:?}",
+                    c.url
+                )),
+                Health::Ok | Health::Changes(_) => {}
+            }
+            if !matches!(health, Health::Missing) && !env_link {
+                problems.push(format!(
+                    "{at}: .env is not ranch's link to {}",
+                    c.shared_env().display()
+                ));
+            }
+            out.push(CheckoutStatus {
+                workspace: ws.label.clone(),
+                repo: c.repo.clone(),
+                path: c.path.clone(),
+                health,
+                env_link,
+            });
+        }
+    }
+    out
+}
+
+/// The registered ports of the session's workspaces.
+fn port_status(state: &State) -> Result<Vec<PortStatus>> {
+    let ids: BTreeSet<String> = state
+        .workspaces
+        .values()
+        .filter_map(|w| w.tokens.get("workspace.id").cloned())
+        .collect();
+    Ok(Registry::load()?
+        .ports
+        .into_iter()
+        .filter(|(key, _)| key.split_once('/').is_some_and(|(ws, _)| ids.contains(ws)))
+        .map(|(key, port)| PortStatus {
+            key,
+            port,
+            in_use: !ports::can_bind(port),
+        })
+        .collect())
+}
+
 impl std::fmt::Display for Status {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let yes_no = |b: bool| if b { "yes" } else { "no" };
@@ -462,6 +553,37 @@ impl std::fmt::Display for Status {
                     (None, Memory::Own) => "memory: no adapter".to_owned(),
                 };
                 writeln!(f, "  {}  {memory}", a.id)?;
+            }
+        }
+        if !self.checkouts.is_empty() {
+            writeln!(f, "\nrepos ({})", self.checkouts.len())?;
+            for c in &self.checkouts {
+                let health = match &c.health {
+                    Health::Ok => "ok".to_owned(),
+                    Health::Missing => "MISSING".to_owned(),
+                    Health::NotGit => "NOT A GIT REPO".to_owned(),
+                    Health::OtherRemote(url) => format!("OTHER ORIGIN {url}"),
+                    Health::Changes(n) => format!("ok, {n} uncommitted change(s)"),
+                };
+                writeln!(
+                    f,
+                    "  {} / {}  {}  {health}",
+                    c.workspace,
+                    c.repo,
+                    c.path.display()
+                )?;
+            }
+        }
+        if !self.ports.is_empty() {
+            writeln!(f, "\nports ({})", self.ports.len())?;
+            for p in &self.ports {
+                writeln!(
+                    f,
+                    "  {:5}  {}  {}",
+                    p.port,
+                    p.key,
+                    if p.in_use { "in use" } else { "free" }
+                )?;
             }
         }
         if !self.orphaned_memory.is_empty() {

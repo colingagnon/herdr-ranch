@@ -1,0 +1,16 @@
+# Error: a typo in a token. {port.wbe} is in a known namespace (port) but
+# names no port, so ranch stops instead of writing the text as it is.
+[[repo]]
+name = "app"
+url = "./remotes/app.git"
+ports = { web = [43500, 43599] }
+
+[[workspace]]
+label = "web"
+cwd = "web"
+repos = ["app"]
+  [[workspace.tab]]
+  label = "main"
+  repo = "app"
+  command = ["npm", "run", "dev"]
+  env = { PORT = "{port.wbe}" }

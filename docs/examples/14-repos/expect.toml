@@ -1,0 +1,31 @@
+setup.git = ["app", "api"]
+stdout = [
+  "created workspace \"web\"",
+  "cloned  repo \"web\" / \"app\"",
+  "cloned  repo \"web\" / \"api\"",
+]
+files = [
+  "work/web/app/README.md",
+  "work/web/backend/README.md",
+  "work/web/backend/DEV.md",
+  "checkouts/app/.git",
+  "checkouts/api/.git",
+]
+absent = ["work/web/app/DEV.md"]
+
+[[workspace]]
+label = "web"
+  [[workspace.tab]]
+  label = "app"
+    [[workspace.tab.pane]]
+    cwd = "{root}/work/web/app"
+  [[workspace.tab]]
+  label = "api"
+    [[workspace.tab.pane]]
+    cwd = "{root}/work/web/backend"
+
+# Again: the checkouts exist, so nothing is cloned or changed.
+[[step]]
+do = "apply"
+stdout = ["kept    repo \"web\" / \"app\"", "kept    repo \"web\" / \"api\""]
+stdout_absent = ["cloned"]

@@ -49,6 +49,31 @@ pub enum Change {
         /// Tab label.
         tab: String,
     },
+    /// A checkout that `apply` clones.
+    CloneRepo {
+        /// Workspace label.
+        workspace: String,
+        /// Repo name.
+        repo: String,
+        /// Checkout path.
+        path: String,
+    },
+    /// A checkout that exists. ranch never changes it.
+    KeepRepo {
+        /// Workspace label.
+        workspace: String,
+        /// Repo name.
+        repo: String,
+        /// Checkout path.
+        path: String,
+    },
+    /// A port that this apply assigns for the first time.
+    AllocatePort {
+        /// `<workspace id>/<name>`
+        key: String,
+        /// The port.
+        port: u16,
+    },
 }
 
 impl Change {
@@ -56,16 +81,19 @@ impl Change {
     pub fn is_pending(&self) -> bool {
         matches!(
             self,
-            Change::CreateWorkspace { .. } | Change::CreateTab { .. }
+            Change::CreateWorkspace { .. }
+                | Change::CreateTab { .. }
+                | Change::CloneRepo { .. }
+                | Change::AllocatePort { .. }
         )
     }
 
     /// One report line. `done`: past tense, for `apply`.
     pub fn line(&self, done: bool) -> String {
-        let (create, keep) = if done {
-            ("created", "kept   ")
+        let (create, keep, clone, allocate) = if done {
+            ("created", "kept   ", "cloned ", "allocated")
         } else {
-            ("create ", "keep   ")
+            ("create ", "keep   ", "clone  ", "allocate")
         };
         match self {
             Change::CreateWorkspace { workspace } => format!("{create} workspace {workspace:?}"),
@@ -77,6 +105,17 @@ impl Change {
             Change::ExtraTab { workspace, tab } => {
                 format!("extra   tab {workspace:?} / {tab:?} (not in the file; left as is)")
             }
+            Change::CloneRepo {
+                workspace,
+                repo,
+                path,
+            } => format!("{clone} repo {workspace:?} / {repo:?} into {path}"),
+            Change::KeepRepo {
+                workspace,
+                repo,
+                path,
+            } => format!("{keep} repo {workspace:?} / {repo:?} at {path}"),
+            Change::AllocatePort { key, port } => format!("{allocate} port {key} = {port}"),
         }
     }
 }
@@ -155,6 +194,26 @@ pub fn diff(client: &Client, plan: &Plan) -> Result<Diff> {
                 None
             }
         };
+        for checkout in &ws.checkouts {
+            let (workspace, repo, path) = (
+                ws.label.clone(),
+                checkout.repo.clone(),
+                checkout.path.display().to_string(),
+            );
+            diff.changes.push(if checkout.exists() {
+                Change::KeepRepo {
+                    workspace,
+                    repo,
+                    path,
+                }
+            } else {
+                Change::CloneRepo {
+                    workspace,
+                    repo,
+                    path,
+                }
+            });
+        }
         let live_tabs = matched
             .as_ref()
             .map(|m| m.tabs.as_slice())
@@ -177,6 +236,12 @@ pub fn diff(client: &Client, plan: &Plan) -> Result<Diff> {
             });
         }
         diff.live.push(matched);
+    }
+    for (key, port) in &plan.new_ports {
+        diff.changes.push(Change::AllocatePort {
+            key: key.clone(),
+            port: *port,
+        });
     }
     Ok(diff)
 }

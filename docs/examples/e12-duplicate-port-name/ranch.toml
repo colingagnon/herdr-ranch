@@ -1,0 +1,17 @@
+# Error: two repos with the same port name. Port names are unique across
+# repos, so {port.<name>} always means one port.
+[[repo]]
+name = "app"
+url = "./remotes/app.git"
+ports = { web = [43300, 43399] }
+
+[[repo]]
+name = "docs"
+url = "./remotes/docs.git"
+ports = { web = [43400, 43499] }
+
+[[workspace]]
+label = "web"
+cwd = "."
+  [[workspace.tab]]
+  label = "main"

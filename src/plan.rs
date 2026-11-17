@@ -1,18 +1,24 @@
 //! Check a config and resolve it into herdr requests.
 //!
 //! The whole file is checked before the first change to herdr, so a bad
-//! file changes nothing.
+//! file changes nothing. That includes every token in commands, env values
+//! and `.env.local` templates.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::agent::{self, AgentFiles, AgentRef};
-use crate::config::{self, AgentKind, Config, Direction, Memory, Node, Start};
+use crate::config::{
+    self, AgentKind, Config, Direction, Memory, Node, Repo, RepoUse, Start, Workspace,
+};
 use crate::paths;
+use crate::ports::Registry;
+use crate::repo::{self, Checkout};
+use crate::tokens::{self, Tokens};
 
 /// A checked config, ready to apply.
 #[derive(Debug)]
@@ -21,6 +27,12 @@ pub struct Plan {
     pub workspaces: Vec<PlannedWorkspace>,
     /// Files the agent adapters need. `apply` writes them.
     pub agent_files: AgentFiles,
+    /// The repos as declared (for state and `export`).
+    pub repos: Vec<Repo>,
+    /// The port registry with this plan's ports assigned. `apply` saves it.
+    pub ports: Registry,
+    /// Ports that this plan assigns for the first time: key and port.
+    pub new_ports: Vec<(String, u16)>,
 }
 
 /// A checked workspace.
@@ -28,10 +40,38 @@ pub struct Plan {
 pub struct PlannedWorkspace {
     /// Sidebar label.
     pub label: String,
-    /// Absolute, existing folder.
+    /// ranch's id for the workspace (agent ids, port keys).
+    pub id: String,
+    /// Absolute folder.
     pub cwd: PathBuf,
+    /// Whether `apply` must create the folder (a workspace with repos on a
+    /// fresh machine).
+    pub create_cwd: bool,
+    /// The workspace's checkouts.
+    pub checkouts: Vec<Checkout>,
+    /// The workspace's token values.
+    pub tokens: Tokens,
+    /// What the file declares at workspace level (for state and `export`).
+    pub declared: WorkspaceDecl,
     /// The tabs, in file order.
     pub tabs: Vec<PlannedTab>,
+}
+
+/// Workspace-level keys as the file declares them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WorkspaceDecl {
+    /// `id`, when set in the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// `repos`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repos: Vec<RepoUse>,
+    /// `vars`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub vars: BTreeMap<String, String>,
+    /// `env`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub env: BTreeMap<String, String>,
 }
 
 /// A checked tab.
@@ -45,9 +85,9 @@ pub struct PlannedTab {
     pub programs: Vec<Option<Program>>,
 }
 
-/// A pane's program, as the ranch file declares it. ranch records it in
-/// its state and starts it later; agent flags are added at start time
-/// ([`agent::launch`]).
+/// A pane's program, as the ranch file declares it (tokens unresolved).
+/// ranch records it in its state; `ranch run` resolves tokens and adds
+/// agent flags ([`agent::launch`]) when it starts the program.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Program {
     /// argv, as declared.
@@ -55,7 +95,8 @@ pub struct Program {
     /// argv used when herdr holds an agent session, as declared.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resume: Option<Vec<String>>,
-    /// Env of the program (inherited from splits and the tab).
+    /// Env of the program (inherited from the workspace, the tab and
+    /// splits).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub env: BTreeMap<String, String>,
     /// When the program starts.
@@ -79,6 +120,16 @@ struct AgentDecl {
 /// A pane's program and agent, as collected from the tree.
 type Leaf = Option<(Program, Option<AgentDecl>)>;
 
+/// What the tree walk of one workspace needs.
+struct NodeCtx<'a> {
+    /// HOME, for `~` paths.
+    home: Option<&'a Path>,
+    /// The workspace's checkouts, by repo name.
+    repos: &'a BTreeMap<String, PathBuf>,
+    /// The workspace's tokens, to check and resolve.
+    tokens: &'a Tokens,
+}
+
 /// Find, parse and check the ranch file (see [`config::find`]).
 ///
 /// Names the file on stderr, so that stdout stays clean for output that
@@ -93,6 +144,9 @@ pub fn load(flag: Option<&Path>) -> Result<Plan> {
 /// Check `config` and resolve it. `base` is the ranch file's folder.
 pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
     let home = std::env::var_os("HOME").map(PathBuf::from);
+    check_repos(&config.repos)?;
+    let mut ports = Registry::load()?;
+    let mut new_ports = Vec::new();
     let mut labels = BTreeSet::new();
     let mut agent_ids = BTreeSet::new();
     let mut agent_files = AgentFiles::default();
@@ -109,8 +163,70 @@ pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
             "{ctx}: label is used twice"
         );
         ensure!(!ws.tabs.is_empty(), "{ctx}: needs at least one tab");
-        let ws_id = ws.id.as_deref().unwrap_or(&ws.label);
-        let cwd = resolve(base, &ws.cwd, home.as_deref(), &ctx)?;
+        let ws_id = ws.id.clone().unwrap_or_else(|| ws.label.clone());
+        let need_slug = |what: &str| -> Result<()> {
+            ensure!(
+                is_slug(&ws_id),
+                "{ctx}: workspace id {ws_id:?} is not a slug ([a-z][a-z0-9-]*); set `id` on the workspace (needed for {what})"
+            );
+            Ok(())
+        };
+
+        let (cwd, create_cwd) = if ws.repos.is_empty() {
+            (resolve(base, &ws.cwd, home.as_deref(), &ctx)?, false)
+        } else {
+            let cwd = absolute(base, &ws.cwd, home.as_deref(), &ctx)?;
+            ensure!(
+                !cwd.exists() || cwd.is_dir(),
+                "{ctx}: cwd {} is not a folder",
+                cwd.display()
+            );
+            let missing = !cwd.exists();
+            (cwd, missing)
+        };
+
+        let checkouts = checkouts(ws, &config.repos, base, &cwd, &ctx)?;
+        let mut tokens = Tokens::new();
+        tokens.insert("workspace.id".into(), ws_id.clone());
+        tokens.insert("workspace.label".into(), ws.label.clone());
+        tokens.insert("workspace.cwd".into(), cwd.display().to_string());
+        for (name, value) in &ws.vars {
+            tokens.insert(format!("var.{name}"), value.clone());
+        }
+        for checkout in &checkouts {
+            tokens.insert(
+                format!("repo.{}.path", checkout.repo),
+                checkout.path.display().to_string(),
+            );
+            let repo = config
+                .repos
+                .iter()
+                .find(|r| r.name == checkout.repo)
+                .context("checked above")?;
+            for (name, range) in &repo.ports {
+                need_slug("ports")?;
+                let key = format!("{ws_id}/{name}");
+                let (port, new) = ports.assign(&key, *range, &repo.name)?;
+                if new {
+                    new_ports.push((key, port));
+                }
+                tokens.insert(format!("port.{name}"), port.to_string());
+            }
+        }
+        for checkout in &checkouts {
+            checkout
+                .render_env_local(&tokens)
+                .with_context(|| ctx.clone())?;
+        }
+        let repo_paths: BTreeMap<String, PathBuf> = checkouts
+            .iter()
+            .map(|c| (c.repo.clone(), c.path.clone()))
+            .collect();
+        let node_ctx = NodeCtx {
+            home: home.as_deref(),
+            repos: &repo_paths,
+            tokens: &tokens,
+        };
 
         let mut tab_labels = BTreeSet::new();
         let mut tabs = Vec::new();
@@ -120,20 +236,25 @@ pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
                 tab_labels.insert(tab.label.as_str()),
                 "{ctx}: label is used twice in this workspace"
             );
+            // The workspace env reaches every tab; the tab's own keys win.
+            let mut root = tab.root();
+            let mut env = ws.env.clone();
+            env.append(&mut root.env);
+            root.env = env;
             let mut leaves = Vec::new();
-            let root = node(&tab.root(), &cwd, home.as_deref(), &ctx, &mut leaves)?;
+            let layout = node(&root, &cwd, &node_ctx, &ctx, &mut leaves)?;
             let mut programs = Vec::with_capacity(leaves.len());
             for leaf in leaves {
                 programs.push(match leaf {
                     None => None,
                     Some((program, None)) => Some(program),
                     Some((mut program, Some(decl))) => {
-                        ensure!(
-                            is_slug(ws_id),
-                            "{ctx}: workspace id {ws_id:?} is not a slug ([a-z][a-z0-9-]*); set `id` on the workspace"
-                        );
+                        need_slug("agents")?;
                         let agent_id = format!("{ws_id}/{}", decl.slug);
-                        ensure!(agent_ids.insert(agent_id.clone()), "{ctx}: agent {agent_id:?} is declared twice");
+                        ensure!(
+                            agent_ids.insert(agent_id.clone()),
+                            "{ctx}: agent {agent_id:?} is declared twice"
+                        );
                         let agent = AgentRef {
                             id: agent_id,
                             kind: decl.kind,
@@ -147,20 +268,99 @@ pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
             }
             tabs.push(PlannedTab {
                 label: tab.label.clone(),
-                root,
+                root: layout,
                 programs,
             });
         }
         workspaces.push(PlannedWorkspace {
             label: ws.label.clone(),
+            id: ws_id.clone(),
             cwd,
+            create_cwd,
+            checkouts,
+            tokens,
+            declared: WorkspaceDecl {
+                id: ws.id.clone(),
+                repos: ws.repos.clone(),
+                vars: ws.vars.clone(),
+                env: ws.env.clone(),
+            },
             tabs,
         });
     }
     Ok(Plan {
         workspaces,
         agent_files,
+        repos: config.repos.clone(),
+        ports,
+        new_ports,
     })
+}
+
+/// File-wide repo checks: unique slug names, a URL, valid and uniquely
+/// named port ranges.
+fn check_repos(repos: &[Repo]) -> Result<()> {
+    let mut names = BTreeSet::new();
+    let mut port_names = BTreeMap::new();
+    for repo in repos {
+        let ctx = format!("repo {:?}", repo.name);
+        ensure!(
+            is_slug(&repo.name),
+            "{ctx}: name is not a slug ([a-z][a-z0-9-]*, at most 32)"
+        );
+        ensure!(
+            names.insert(repo.name.as_str()),
+            "{ctx}: name is used twice"
+        );
+        ensure!(!repo.url.trim().is_empty(), "{ctx}: `url` is empty");
+        for (name, [from, to]) in &repo.ports {
+            ensure!(
+                *from > 0 && from <= to,
+                "{ctx}: port {name:?}: range [{from}, {to}] needs 0 < from <= to"
+            );
+            if let Some(other) = port_names.insert(name.as_str(), repo.name.as_str()) {
+                bail!(
+                    "{ctx}: port name {name:?} is also used by repo {other:?}; port names are unique across repos"
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The workspace's checkouts: defined repos, each once, at unique paths.
+fn checkouts(
+    ws: &Workspace,
+    repos: &[Repo],
+    base: &Path,
+    cwd: &Path,
+    ctx: &str,
+) -> Result<Vec<Checkout>> {
+    let (mut names, mut paths) = (BTreeSet::new(), BTreeSet::new());
+    let mut out = Vec::new();
+    for use_ in &ws.repos {
+        let name = use_.name();
+        let repo = repos
+            .iter()
+            .find(|r| r.name == name)
+            .with_context(|| format!("{ctx}: uses unknown repo {name:?}"))?;
+        ensure!(names.insert(name), "{ctx}: uses repo {name:?} twice");
+        let path = cwd.join(use_.path());
+        ensure!(
+            paths.insert(path.clone()),
+            "{ctx}: two repos check out into {}",
+            path.display()
+        );
+        out.push(Checkout {
+            repo: name.to_owned(),
+            url: repo::resolve_url(&repo.url, base),
+            git_ref: repo.git_ref.clone(),
+            path,
+            cache: base.join(repo::CHECKOUTS_DIR).join(name),
+            env_dir: base.join(repo::ENV_DIR).join(name),
+        });
+    }
+    Ok(out)
 }
 
 /// A slug: `[a-z][a-z0-9-]*`, at most 32 characters.
@@ -171,14 +371,19 @@ pub fn is_slug(s: &str) -> bool {
         && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
+/// `path` made absolute against `parent` (or HOME for `~`). It may not
+/// exist yet.
+fn absolute(parent: &Path, path: &str, home: Option<&Path>, ctx: &str) -> Result<PathBuf> {
+    if path == "~" || path.starts_with("~/") {
+        let home = home.with_context(|| format!("{ctx}: `~` used but HOME is not set"))?;
+        return Ok(home.join(path.trim_start_matches('~').trim_start_matches('/')));
+    }
+    Ok(parent.join(path))
+}
+
 /// Resolve `path` against `parent` (or HOME for `~`). It must be a folder.
 fn resolve(parent: &Path, path: &str, home: Option<&Path>, ctx: &str) -> Result<PathBuf> {
-    let joined = if path == "~" || path.starts_with("~/") {
-        let home = home.with_context(|| format!("{ctx}: `~` used but HOME is not set"))?;
-        home.join(path.trim_start_matches('~').trim_start_matches('/'))
-    } else {
-        parent.join(path)
-    };
+    let joined = absolute(parent, path, home, ctx)?;
     let resolved = joined
         .canonicalize()
         .with_context(|| format!("{ctx}: cwd {:?} does not exist", joined.display()))?;
@@ -196,16 +401,22 @@ fn resolve(parent: &Path, path: &str, home: Option<&Path>, ctx: &str) -> Result<
 fn node(
     n: &Node,
     parent_cwd: &Path,
-    home: Option<&Path>,
+    nctx: &NodeCtx,
     ctx: &str,
     leaves: &mut Vec<Leaf>,
 ) -> Result<Value> {
-    let cwd = match &n.cwd {
-        Some(c) => resolve(parent_cwd, c, home, ctx)?,
-        None => parent_cwd.to_owned(),
-    };
+    let cwd =
+        match (&n.repo, &n.cwd) {
+            (Some(_), Some(_)) => bail!("{ctx}: set `repo` or `cwd`, not both"),
+            // A checkout may not exist before `apply` clones it.
+            (Some(name), None) => nctx.repos.get(name).cloned().with_context(|| {
+                format!("{ctx}: repo {name:?} is not in this workspace's `repos`")
+            })?,
+            (None, Some(c)) => resolve(parent_cwd, c, nctx.home, ctx)?,
+            (None, None) => parent_cwd.to_owned(),
+        };
     let Some(direction) = n.split else {
-        return pane(n, &cwd, ctx, leaves);
+        return pane(n, &cwd, nctx, ctx, leaves);
     };
     ensure!(n.panes.len() >= 2, "{ctx}: a split needs at least 2 panes");
     ensure!(
@@ -226,13 +437,13 @@ fn node(
         let mut env = n.env.clone();
         env.append(&mut child.env);
         child.env = env;
-        children.push(node(&child, &cwd, home, ctx, leaves)?);
+        children.push(node(&child, &cwd, nctx, ctx, leaves)?);
     }
     Ok(chain(direction, n.ratio, children))
 }
 
 /// A pane node: its layout request, and its program into `leaves`.
-fn pane(n: &Node, cwd: &Path, ctx: &str, leaves: &mut Vec<Leaf>) -> Result<Value> {
+fn pane(n: &Node, cwd: &Path, nctx: &NodeCtx, ctx: &str, leaves: &mut Vec<Leaf>) -> Result<Value> {
     ensure!(
         n.panes.is_empty(),
         "{ctx}: `panes` needs `split = \"right\"` or `\"down\"`"
@@ -251,20 +462,24 @@ fn pane(n: &Node, cwd: &Path, ctx: &str, leaves: &mut Vec<Leaf>) -> Result<Value
         "{ctx}: `kind` and `memory` need `agent`"
     );
 
+    let env = tokens::render_env(&n.env, nctx.tokens).with_context(|| format!("{ctx}: env"))?;
     let mut layout = json!({ "type": "pane", "cwd": cwd });
     if let Some(label) = &n.label {
         layout["label"] = json!(label);
     }
-    if !n.env.is_empty() {
-        layout["env"] = json!(n.env);
+    if !env.is_empty() {
+        // The shell gets the resolved env when herdr creates it.
+        layout["env"] = json!(env);
     }
     let Some(command) = &n.command else {
         leaves.push(None);
         return Ok(layout);
     };
     ensure!(!command.is_empty(), "{ctx}: `command` is empty");
+    tokens::render_all(command, nctx.tokens).with_context(|| format!("{ctx}: command"))?;
     if let Some(resume) = &n.resume {
         ensure!(!resume.is_empty(), "{ctx}: `resume` is empty");
+        tokens::render_all(resume, nctx.tokens).with_context(|| format!("{ctx}: resume"))?;
     }
     // Every program starts through `ranch run` in the pane's shell, so the
     // shell stays underneath. `layout.apply` only creates the shell.

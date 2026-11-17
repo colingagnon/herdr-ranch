@@ -1,0 +1,38 @@
+# Git repos, checked out per workspace.
+#
+# `[[repo]]` defines a repo once. Any workspace can use it with `repos`;
+# each workspace gets its own checkout, by default at <workspace cwd>/<name>
+# (`path` changes that). A tab with `repo = "<name>"` runs in that checkout.
+#
+# `url` is anything `git clone` accepts: https or ssh, GitHub, GitLab or
+# another host. ranch uses your own git and credentials. A url that starts
+# with ./ or ../ is relative to this file; the example uses local repos.
+#
+# `apply` keeps a source cache in checkouts/<name>, beside this file. Nobody
+# works there; ranch fetches it before each new clone, so new checkouts are
+# fast and current. An existing checkout is never changed: no fetch, no pull.
+#
+# A workspace with repos may have a cwd that does not exist yet: `apply`
+# creates it.
+
+[[repo]]
+name = "app"
+url = "./remotes/app.git"        # for example: git@github.com:org/app.git
+
+[[repo]]
+name = "api"
+url = "./remotes/api.git"
+ref = "dev"                      # branch, tag or commit for new checkouts
+
+[[workspace]]
+label = "web"
+cwd = "work/web"
+repos = ["app", { name = "api", path = "backend" }]
+
+  [[workspace.tab]]
+  label = "app"
+  repo = "app"
+
+  [[workspace.tab]]
+  label = "api"
+  repo = "api"

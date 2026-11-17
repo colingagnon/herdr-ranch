@@ -55,7 +55,7 @@ log = [
   "claude --settings {state}/agents/_quarantine.settings.json hello",
 ]
 
-# Typed in a workspace ranch does not manage: unchanged.
+# Typed in another workspace of the ranch file, with no agent: quarantine.
 [[step]]
 do = "type"
 workspace = "other"
@@ -64,6 +64,24 @@ text = "claude hello"
 log = [
   "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
   "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer hello",
+  "claude --settings {state}/agents/_quarantine.settings.json hello",
+  "claude --settings {state}/agents/_quarantine.settings.json hello",
+]
+
+# Typed in a workspace made by hand, outside the ranch file: unchanged.
+[[step]]
+do = "new-workspace"
+workspace = "manual"
+
+[[step]]
+do = "type"
+workspace = "manual"
+tab = "1"
+text = "claude hello"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer hello",
+  "claude --settings {state}/agents/_quarantine.settings.json hello",
   "claude --settings {state}/agents/_quarantine.settings.json hello",
   "claude hello",
 ]

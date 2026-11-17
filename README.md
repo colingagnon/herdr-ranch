@@ -113,6 +113,40 @@ ranch starts a program by typing a short line into the pane's shell: ` ranch run
 
 ranch runs no process of its own. herdr calls it from two hooks: at server start, and when a workspace gets focus.
 
+## Repos, env files and ports
+
+```toml
+[[repo]]
+name = "app"
+url = "git@github.com:org/app.git"     # anything git clone accepts
+ports = { web = [3000, 3099] }
+
+[[workspace]]
+label = "web"
+cwd = "~/work/web"                     # created by apply if missing
+repos = ["app"]                        # checkout at ~/work/web/app
+vars = { db = "web_dev" }
+
+  [[workspace.tab]]
+  label = "dev"
+  repo = "app"                         # runs in the checkout
+  command = ["npm", "run", "dev"]
+  env = { PORT = "{port.web}" }
+```
+
+Beside `ranch.toml`:
+
+| Path | What |
+|---|---|
+| `env/<repo>/.env` | Shared env, linked into every checkout as `.env`. Put secrets here; ranch never reads it. |
+| `env/<repo>/.env.local` | Template, rendered into each checkout's `.env.local` with that workspace's tokens |
+| `checkouts/<repo>/` | ranch's source cache. New checkouts clone from it; nobody works in it. |
+
+- **Repos:** `apply` clones missing checkouts. It never changes an existing checkout: no fetch, no pull. `status` reports drift (another `origin`, uncommitted changes).
+- **Tokens:** `{port.<name>}`, `{workspace.id}`, `{workspace.label}`, `{workspace.cwd}`, `{repo.<name>.path}` and `{var.<name>}`, in commands, env values and templates. Other braces, such as `${HOME}`, stay as they are. A typo such as `{port.wbe}` is an error.
+- **Ports:** each workspace gets its own stable port per name, from the repo's range. Port names are unique across repos. The registry is per OS user, so two OS users on one machine need ranges that do not overlap.
+- `.env` and `.env.local` go into each checkout's `.git/info/exclude`, so they are never committed by accident.
+
 ## Agents and memory
 
 ```toml

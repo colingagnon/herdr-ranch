@@ -21,6 +21,9 @@ Each example runs with the plugin installed, so its herdr hooks are active: `ran
 | [11-agent-memory](11-agent-memory/ranch.toml) | Agent identity, and its own memory per agent |
 | [12-claude-wrapper](12-claude-wrapper/ranch.toml) | Identity for a `claude` typed by hand; quarantine; pass-through |
 | [13-apply-again](13-apply-again/ranch.toml) | Run `apply` again after a change: adds only what is missing; where the file is found |
+| [14-repos](14-repos/ranch.toml) | Git repos, one checkout per workspace, from a source cache |
+| [15-env-files](15-env-files/ranch.toml) | A shared `.env` per repo, and a `.env.local` per workspace from a template |
+| [16-ports](16-ports/ranch.toml) | Stable ports per workspace from each repo's ranges |
 
 ## Errors
 
@@ -38,6 +41,10 @@ The config is checked in full before herdr changes. A bad config changes nothing
 | [e08-agent-needs-command](e08-agent-needs-command/ranch.toml) | An agent without `command` |
 | [e09-agent-id-not-slug](e09-agent-id-not-slug/ranch.toml) | An agent id that is not a slug |
 | [e10-workspace-needs-id](e10-workspace-needs-id/ranch.toml) | Agents in a workspace whose label is not a slug |
+| [e11-unknown-repo](e11-unknown-repo/ranch.toml) | A workspace uses an undefined repo |
+| [e12-duplicate-port-name](e12-duplicate-port-name/ranch.toml) | Two repos with one port name |
+| [e13-unknown-token](e13-unknown-token/ranch.toml) | A typo in a token |
+| [e14-repo-and-cwd](e14-repo-and-cwd/ranch.toml) | `repo` and `cwd` on one tab |
 
 ## Add an example
 
