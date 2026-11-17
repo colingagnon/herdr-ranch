@@ -1,0 +1,33 @@
+setup.stubs = ["claude"]
+setup.herdr_config = """
+[session]
+resume_agents_on_restore = false
+"""
+# "agents" has focus after apply: a new conversation starts. The agent
+# reports its session to herdr.
+log = ["claude"]
+
+[[workspace]]
+label = "agents"
+  [[workspace.tab]]
+  label = "reviewer"
+[[workspace]]
+label = "other"
+  [[workspace.tab]]
+  label = "shell"
+
+[[step]]
+do = "focus"
+workspace = "other"
+log = ["claude"]
+
+# Restart while another workspace has focus: the agent stays dormant.
+[[step]]
+do = "restart"
+log = ["claude"]
+
+# Focus: the agent resumes its own conversation.
+[[step]]
+do = "focus"
+workspace = "agents"
+log = ["claude", "claude --resume stub-session"]

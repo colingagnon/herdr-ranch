@@ -1,0 +1,92 @@
+//! ranch state: which live pane runs which program.
+//!
+//! One file per herdr session, keyed by pane id. Pane ids survive a cold
+//! server restart but are unique only within one session. Pane env does
+//! not survive a restart, which is why the program and its env live here.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+
+use crate::paths;
+use crate::plan::Program;
+
+/// The state of one herdr session.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct State {
+    /// Managed panes, by herdr pane id.
+    pub panes: BTreeMap<String, ManagedPane>,
+}
+
+/// A pane that ranch created and that has a program.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ManagedPane {
+    /// herdr workspace id.
+    pub workspace_id: String,
+    /// Workspace label.
+    pub workspace: String,
+    /// Tab label.
+    pub tab: String,
+    /// The pane's program, as declared.
+    #[serde(flatten)]
+    pub program: Program,
+}
+
+impl ManagedPane {
+    /// The agent id, when the pane declares an agent.
+    pub fn agent_id(&self) -> Option<&str> {
+        self.program.agent.as_ref().map(|a| a.id.as_str())
+    }
+}
+
+impl State {
+    /// The state file of a session.
+    pub fn path(session: &str) -> Result<PathBuf> {
+        Ok(paths::session_dir(session)?.join("state.json"))
+    }
+
+    /// Load the state of a herdr session. A missing file is an empty state.
+    pub fn load(session: &str) -> Result<Self> {
+        let path = Self::path(session)?;
+        match std::fs::read_to_string(&path) {
+            Ok(text) => {
+                serde_json::from_str(&text).with_context(|| format!("parse {}", path.display()))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(e) => Err(e).with_context(|| format!("read {}", path.display())),
+        }
+    }
+
+    /// Save atomically: write a temp file, then rename it.
+    pub fn save(&self, session: &str) -> Result<()> {
+        let path = Self::path(session)?;
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("json.tmp");
+        std::fs::write(&tmp, serde_json::to_vec_pretty(self)?)?;
+        std::fs::rename(&tmp, &path).with_context(|| format!("save {}", path.display()))?;
+        Ok(())
+    }
+
+    /// Whether ranch manages any pane in this workspace.
+    pub fn manages_workspace(&self, workspace_id: &str) -> bool {
+        self.panes.values().any(|p| p.workspace_id == workspace_id)
+    }
+}
+
+/// The sessions that have ranch state, by folder name.
+pub fn sessions() -> Result<Vec<String>> {
+    let dir = paths::state_dir()?.join("sessions");
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.path().join("state.json").is_file())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .collect();
+    names.sort();
+    Ok(names)
+}

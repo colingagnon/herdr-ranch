@@ -1,0 +1,17 @@
+# Start a program in a pane.
+#
+# `command` is an argv list. It is not run through a shell; for a shell
+# line, use ["sh", "-c", "<line>"]. The program runs from the pane's shell,
+# so you get the shell back when the program stops.
+#
+# `start = "eager"` starts the command at once, and again after every
+# server restart. The default is `start = "focus"` (see 09-start-on-focus).
+
+[[workspace]]
+label = "project"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "server"
+  command = ["touch", "started.txt"]
+  start = "eager"

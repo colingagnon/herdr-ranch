@@ -1,0 +1,13 @@
+[[workspace]]
+label = "project"
+  [[workspace.tab]]
+  label = "one"
+    [[workspace.tab.pane]]
+    env = { STAGE = "dev" }
+  [[workspace.tab]]
+  label = "two"
+  layout = "right(left, right)"
+    [[workspace.tab.pane]]
+    env = { STAGE = "dev", ROLE = "any" }
+    [[workspace.tab.pane]]
+    env = { STAGE = "dev", ROLE = "tests" }

@@ -1,0 +1,8 @@
+# Error: an agent id must be a slug: lowercase letters, digits and `-`.
+[[workspace]]
+label = "alpha"
+cwd = "."
+  [[workspace.tab]]
+  label = "one"
+  agent = "Maintainer"
+  command = ["sh"]

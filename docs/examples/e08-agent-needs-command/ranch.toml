@@ -1,0 +1,7 @@
+# Error: an agent with no command to start.
+[[workspace]]
+label = "alpha"
+cwd = "."
+  [[workspace.tab]]
+  label = "one"
+  agent = "maintainer"

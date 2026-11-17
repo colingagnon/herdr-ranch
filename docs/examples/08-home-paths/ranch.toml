@@ -1,0 +1,8 @@
+# Paths that start with `~` are relative to your home folder.
+
+[[workspace]]
+label = "home"
+cwd = "~"
+
+  [[workspace.tab]]
+  label = "main"

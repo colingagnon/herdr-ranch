@@ -1,0 +1,12 @@
+# Error: one agent declared twice in a workspace.
+[[workspace]]
+label = "alpha"
+cwd = "."
+  [[workspace.tab]]
+  label = "one"
+  agent = "maintainer"
+  command = ["sh"]
+  [[workspace.tab]]
+  label = "two"
+  agent = "maintainer"
+  command = ["sh"]

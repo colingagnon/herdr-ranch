@@ -1,0 +1,72 @@
+setup.stubs = ["claude"]
+setup.herdr_config = """
+[session]
+resume_agents_on_restore = false
+"""
+
+# alpha has focus after apply: both its agents start, with their flags.
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/scratch.settings.json --name alpha/scratch",
+]
+files = [
+  "{home}/.claude/agent-memory/alpha/maintainer",
+  "{home}/.claude/agent-memory/beta/maintainer",
+]
+absent = ["{home}/.claude/agent-memory/alpha/scratch"]
+
+[[json]]
+path = "{state}/agents/alpha/maintainer.settings.json"
+equals = '{"autoMemoryDirectory": "~/.claude/agent-memory/alpha/maintainer"}'
+
+[[json]]
+path = "{state}/agents/alpha/scratch.settings.json"
+equals = '{"autoMemoryEnabled": false}'
+
+[[json]]
+path = "{state}/agents/beta/maintainer.settings.json"
+equals = '{"autoMemoryDirectory": "~/.claude/agent-memory/beta/maintainer"}'
+
+[[workspace]]
+label = "alpha"
+  [[workspace.tab]]
+  label = "Maintainer"
+  [[workspace.tab]]
+  label = "Scratch"
+[[workspace]]
+label = "Beta Team"
+  [[workspace.tab]]
+  label = "Maintainer"
+
+[[step]]
+do = "focus"
+workspace = "Beta Team"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/scratch.settings.json --name alpha/scratch",
+  "claude --settings {state}/agents/beta/maintainer.settings.json --name beta/maintainer",
+]
+
+# Restart while "Beta Team" has focus: it starts at once. It has no
+# `resume`, so it starts a new conversation.
+[[step]]
+do = "restart"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/scratch.settings.json --name alpha/scratch",
+  "claude --settings {state}/agents/beta/maintainer.settings.json --name beta/maintainer",
+  "claude --settings {state}/agents/beta/maintainer.settings.json --name beta/maintainer",
+]
+
+# Focus alpha: the maintainer resumes with the same identity and memory.
+[[step]]
+do = "focus"
+workspace = "alpha"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/scratch.settings.json --name alpha/scratch",
+  "claude --settings {state}/agents/beta/maintainer.settings.json --name beta/maintainer",
+  "claude --settings {state}/agents/beta/maintainer.settings.json --name beta/maintainer",
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer --resume stub-session",
+  "claude --settings {state}/agents/alpha/scratch.settings.json --name alpha/scratch",
+]

@@ -1,0 +1,32 @@
+# Start commands only when you open their workspace.
+#
+# A pane with a `command` stays a plain shell until its workspace gets
+# focus. Then ranch starts the command in it, with the pane's `env`. This
+# keeps dormant workspaces cheap: nothing runs until you look at it.
+#
+# The workspace that has focus starts at once: after `apply`, and again
+# after a server restart. The other workspaces wait until you open them.
+#
+# `start = "focus"` is the default, so you can leave it out.
+
+[[workspace]]
+label = "alpha"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "server"
+  env = { NAME = "alpha" }
+  command = ["sh", "-c", "touch \"$NAME.txt\""]
+  start = "focus"
+
+  [[workspace.tab]]
+  label = "shell"
+
+[[workspace]]
+label = "beta"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "server"
+  env = { NAME = "beta" }
+  command = ["sh", "-c", "touch \"$NAME.txt\""]

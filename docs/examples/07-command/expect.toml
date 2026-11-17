@@ -1,0 +1,14 @@
+files = ["started.txt"]
+
+[[workspace]]
+label = "project"
+  [[workspace.tab]]
+  label = "server"
+    [[workspace.tab.pane]]
+    cwd = "{root}"
+
+# herdr itself does not run the command again after a restart; ranch does.
+[[step]]
+clear = ["started.txt"]
+do = "restart"
+files = ["started.txt"]

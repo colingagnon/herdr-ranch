@@ -1,0 +1,8 @@
+# Error: a split with only one pane.
+[[workspace]]
+label = "project"
+cwd = "."
+  [[workspace.tab]]
+  label = "dev"
+  split = "right"
+  panes = [{ label = "alone" }]

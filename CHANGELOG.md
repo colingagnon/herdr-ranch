@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `ranch check` and `ranch apply`: declare workspaces, tabs, splits, cwd, env and commands in `ranch.toml`. `apply` adds only what is missing and reports extras.
+- Config discovery: `--config`, then `./ranch.toml`, then the plugin config folder.
+- Start on focus: programs start the first time their workspace gets focus after a server start, through herdr's `[[startup]]` and `workspace.focused` hooks. `start = "eager"` starts at once.
+- Agent resume on focus with `resume = [..., "{session_id}"]`, using herdr's recorded agent session.
+- Agent identity (`<workspace>/<agent>`) and per-agent memory for Claude Code (`kind = "claude"`, `memory = "own" | "none"`).
+- The `claude` wrapper: identity for hand-typed starts, quarantine for panes without an agent.
+- `ranch plan`: what `apply` would do, with `--exit-code` (2 when changes are pending) and `--json`.
+- `ranch status`: hooks, herdr setting, pane states, agent memory, orphans, quarantine, wrapper, problems; `--json`.
+- `ranch export`: a ranch file from the live server; managed panes exact, other panes as comments with suggestions.
+- `--session` on all commands; state is kept per herdr session.
+- `herdr-testkit`: throwaway herdr servers for tests, and pinned herdr facts.

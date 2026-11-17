@@ -1,0 +1,20 @@
+# Two panes side by side.
+#
+# `split = "right"` puts panes side by side; `split = "down"` stacks them.
+# `panes` lists the panes from left to right (or top to bottom).
+# `ratio` is the size of the first pane, between 0 and 1. Without it, the
+# panes get equal sizes.
+# A pane `label` names the pane in herdr.
+
+[[workspace]]
+label = "project"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "dev"
+  split = "right"
+  ratio = 0.6
+  panes = [
+    { label = "editor" },
+    { label = "shell", cwd = "src" },
+  ]

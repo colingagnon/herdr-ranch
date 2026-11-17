@@ -1,0 +1,48 @@
+# Agents with their own memory.
+#
+# `agent` names the agent in its workspace. Its identity is
+# `<workspace id>/<agent>`, for example `alpha/maintainer`. The workspace
+# id is its label, or `id` when the label is not a slug.
+#
+# `kind = "claude"` turns on the Claude Code adapter. ranch then starts
+# the agent with its own settings file and session name:
+#
+#   claude --settings <state>/agents/alpha/maintainer.settings.json \
+#          --name alpha/maintainer
+#
+# `memory = "own"` (the default) gives each agent its own auto-memory
+# folder: ~/.claude/agent-memory/<workspace>/<agent>. Agents in the same
+# folder no longer share one memory. `memory = "none"` turns memory off.
+#
+# The pane also gets RANCH_AGENT_ID=<workspace>/<agent> in its env.
+# Memory folders are created when missing and never deleted.
+
+[[workspace]]
+label = "alpha"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "Maintainer"
+  agent = "maintainer"
+  kind = "claude"
+  command = ["claude"]
+  resume = ["claude", "--resume", "{session_id}"]
+
+  [[workspace.tab]]
+  label = "Scratch"
+  agent = "scratch"
+  kind = "claude"
+  memory = "none"
+  command = ["claude"]
+
+# Same agent name in another workspace: a different identity and folder.
+[[workspace]]
+label = "Beta Team"
+id = "beta"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "Maintainer"
+  agent = "maintainer"
+  kind = "claude"
+  command = ["claude"]

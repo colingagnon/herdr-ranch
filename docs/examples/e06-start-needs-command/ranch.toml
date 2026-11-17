@@ -1,0 +1,7 @@
+# Error: `start` on a pane with no `command`.
+[[workspace]]
+label = "project"
+cwd = "."
+  [[workspace.tab]]
+  label = "main"
+  start = "eager"

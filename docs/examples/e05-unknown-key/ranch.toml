@@ -1,0 +1,6 @@
+# Error: an unknown key. Typos fail loudly instead of being ignored.
+[[workspace]]
+label = "project"
+cwd = "."
+  [[workspace.tab]]
+  lable = "main"

@@ -1,0 +1,12 @@
+# Error: two workspaces with the same label.
+[[workspace]]
+label = "same"
+cwd = "."
+  [[workspace.tab]]
+  label = "main"
+
+[[workspace]]
+label = "same"
+cwd = "."
+  [[workspace.tab]]
+  label = "main"

@@ -1,0 +1,30 @@
+# A coding agent that resumes its own conversation, on focus.
+#
+# `command` starts a new conversation. `resume` is used instead when herdr
+# holds a native session for the pane (herdr's agent integration records
+# it). `{session_id}` is replaced with that session's ID.
+#
+# herdr resumes agents by itself after a restart, all at once. To keep
+# dormant agents dormant, turn that off in herdr's config.toml:
+#
+#   [session]
+#   resume_agents_on_restore = false
+#
+# ranch then resumes each agent when you open its workspace (and at once
+# for the workspace that has focus).
+
+[[workspace]]
+label = "agents"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "reviewer"
+  command = ["claude"]
+  resume = ["claude", "--resume", "{session_id}"]
+
+[[workspace]]
+label = "other"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "shell"

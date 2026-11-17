@@ -1,0 +1,23 @@
+# Environment variables for the processes in a pane.
+#
+# `env` on a tab or a split applies to every pane inside it. `env` on a pane
+# adds to that, and its own keys win.
+#
+# Note: herdr does not keep pane env after a cold server restart.
+
+[[workspace]]
+label = "project"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "one"
+  env = { STAGE = "dev" }
+
+  [[workspace.tab]]
+  label = "two"
+  split = "right"
+  env = { STAGE = "dev", ROLE = "any" }
+  panes = [
+    { label = "left" },
+    { label = "right", env = { ROLE = "tests" } },
+  ]

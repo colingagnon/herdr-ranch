@@ -1,0 +1,15 @@
+# Error: a folder that does not exist.
+#
+# The config is checked in full before herdr changes. The first workspace
+# is valid, but it is not created either.
+[[workspace]]
+label = "ok"
+cwd = "."
+  [[workspace.tab]]
+  label = "main"
+
+[[workspace]]
+label = "broken"
+cwd = "no-such-folder"
+  [[workspace.tab]]
+  label = "main"

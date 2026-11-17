@@ -1,0 +1,44 @@
+[package]
+name = "herdr-ranch"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Declarative herdr workspaces, with programs that start on focus and agents with their own memory."
+license = "MIT"
+repository = "https://github.com/colingagnon/herdr-ranch"
+readme = "README.md"
+keywords = ["herdr", "terminal", "workspace", "agents", "claude"]
+categories = ["command-line-utilities", "development-tools"]
+publish = false
+
+[[bin]]
+name = "ranch"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+herdr-testkit = { path = "crates/herdr-testkit" }
+tempfile = "3"
+
+[lints]
+workspace = true
+
+[workspace]
+members = ["crates/herdr-testkit"]
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+
+[profile.release]
+strip = true
+lto = "thin"

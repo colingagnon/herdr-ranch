@@ -1,0 +1,19 @@
+# Several workspaces. They appear in the sidebar in the order you write them.
+# Workspace labels must be unique.
+
+[[workspace]]
+label = "frontend"
+cwd = "frontend"
+
+  [[workspace.tab]]
+  label = "main"
+
+[[workspace]]
+label = "backend"
+cwd = "backend"
+
+  [[workspace.tab]]
+  label = "main"
+
+  [[workspace.tab]]
+  label = "db"

@@ -1,0 +1,4 @@
+# Error: a workspace with no tabs.
+[[workspace]]
+label = "empty"
+cwd = "."

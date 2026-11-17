@@ -1,0 +1,19 @@
+# Several tabs, each in its own folder.
+#
+# Tabs appear in the order you write them. A tab `cwd` is relative to the
+# workspace `cwd`. Leave it out to use the workspace folder.
+
+[[workspace]]
+label = "app"
+cwd = "app"
+
+  [[workspace.tab]]
+  label = "shell"
+
+  [[workspace.tab]]
+  label = "api"
+  cwd = "api"
+
+  [[workspace.tab]]
+  label = "web"
+  cwd = "web"

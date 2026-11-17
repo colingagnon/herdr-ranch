@@ -1,0 +1,18 @@
+# One workspace with one tab.
+#
+# `cwd` is the workspace folder. A relative path starts at the folder that
+# holds this file, so "." is that folder.
+#
+# Run `ranch apply` in this folder: ranch finds ./ranch.toml. It also
+# accepts `--config <path>`, and it has a default location (see 13).
+# It names the file it uses on stderr, and lists what it did on stdout.
+#
+# Every workspace needs at least one tab. A tab with no other keys is one
+# shell pane in the workspace folder.
+
+[[workspace]]
+label = "project"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "main"

@@ -1,0 +1,36 @@
+# The `claude` wrapper: identity for a `claude` that you type by hand.
+#
+# ranch starts declared agents with their settings. But you can also type
+# `claude` yourself in a pane, for example after a server restart. The
+# wrapper gives that start the right identity too. Install it as `claude`
+# in a folder that comes before the real `claude` on PATH.
+#
+# What the wrapper does:
+# - In a declared agent's pane: adds `--settings` and `--name` for that
+#   agent (unless you passed them). It finds the pane by HERDR_PANE_ID, so
+#   it works after a restart, when herdr has dropped the pane env.
+# - In another pane of a ranch workspace: sends memory to a quarantine
+#   folder (~/.claude/agent-memory/_quarantine) and prints a warning, so it
+#   never writes into a shared store.
+# - Anywhere else (outside herdr, or a workspace ranch does not manage):
+#   runs the real `claude` unchanged.
+
+[[workspace]]
+label = "alpha"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "Maintainer"
+  agent = "maintainer"
+  kind = "claude"
+  command = ["claude"]
+
+  [[workspace.tab]]
+  label = "shell"
+
+[[workspace]]
+label = "other"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "shell"

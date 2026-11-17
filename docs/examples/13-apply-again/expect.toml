@@ -1,0 +1,44 @@
+[[workspace]]
+label = "alpha"
+  [[workspace.tab]]
+  label = "one"
+
+# The same file again: nothing changes.
+[[step]]
+do = "apply"
+stdout = ["kept    tab \"alpha\" / \"one\""]
+  [[step.workspaces]]
+  label = "alpha"
+    [[step.workspaces.tab]]
+    label = "one"
+
+# The bigger file: only the new tab and workspace are created.
+[[step]]
+do = "apply"
+file = "ranch-v2.toml"
+stdout = ["kept    tab \"alpha\" / \"one\"", "created tab \"alpha\" / \"two\"", "created workspace \"beta\""]
+  [[step.workspaces]]
+  label = "alpha"
+    [[step.workspaces.tab]]
+    label = "one"
+    [[step.workspaces.tab]]
+    label = "two"
+  [[step.workspaces]]
+  label = "beta"
+    [[step.workspaces.tab]]
+    label = "main"
+
+# The small file again: tab "two" and workspace "beta" stay, as extras.
+[[step]]
+do = "apply"
+stdout = ["extra   workspace \"beta\"", "extra   tab \"alpha\" / \"two\""]
+  [[step.workspaces]]
+  label = "alpha"
+    [[step.workspaces.tab]]
+    label = "one"
+    [[step.workspaces.tab]]
+    label = "two"
+  [[step.workspaces]]
+  label = "beta"
+    [[step.workspaces.tab]]
+    label = "main"

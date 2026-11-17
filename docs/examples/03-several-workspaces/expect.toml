@@ -1,0 +1,17 @@
+setup.dirs = ["frontend", "backend"]
+
+[[workspace]]
+label = "frontend"
+  [[workspace.tab]]
+  label = "main"
+    [[workspace.tab.pane]]
+    cwd = "{root}/frontend"
+
+[[workspace]]
+label = "backend"
+  [[workspace.tab]]
+  label = "main"
+  [[workspace.tab]]
+  label = "db"
+    [[workspace.tab.pane]]
+    cwd = "{root}/backend"
