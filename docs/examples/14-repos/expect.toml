@@ -8,8 +8,8 @@ files = [
   "work/web/app/README.md",
   "work/web/backend/README.md",
   "work/web/backend/DEV.md",
-  "checkouts/app/.git",
-  "checkouts/api/.git",
+  ".ranch/checkouts/app/.git",
+  ".ranch/checkouts/api/.git",
 ]
 absent = ["work/web/app/DEV.md"]
 

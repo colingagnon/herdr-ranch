@@ -8,7 +8,7 @@
 # another host. ranch uses your own git and credentials. A url that starts
 # with ./ or ../ is relative to this file; the example uses local repos.
 #
-# `apply` keeps a source cache in checkouts/<name>, beside this file. Nobody
+# `apply` keeps a source cache in .ranch/checkouts/<name>, beside this file. Nobody
 # works there; ranch fetches it before each new clone, so new checkouts are
 # fast and current. An existing checkout is never changed: no fetch, no pull.
 #

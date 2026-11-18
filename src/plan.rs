@@ -356,8 +356,8 @@ fn checkouts(
             url: repo::resolve_url(&repo.url, base),
             git_ref: repo.git_ref.clone(),
             path,
-            cache: base.join(repo::CHECKOUTS_DIR).join(name),
-            env_dir: base.join(repo::ENV_DIR).join(name),
+            cache: base.join(repo::RANCH_DIR).join(repo::CHECKOUTS_DIR).join(name),
+            env_dir: base.join(repo::RANCH_DIR).join(repo::ENV_DIR).join(name),
         });
     }
     Ok(out)

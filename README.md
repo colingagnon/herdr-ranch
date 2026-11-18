@@ -138,9 +138,9 @@ Beside `ranch.toml`:
 
 | Path | What |
 |---|---|
-| `env/<repo>/.env` | Shared env, linked into every checkout as `.env`. Put secrets here; ranch never reads it. |
-| `env/<repo>/.env.local` | Template, rendered into each checkout's `.env.local` with that workspace's tokens |
-| `checkouts/<repo>/` | ranch's source cache. New checkouts clone from it; nobody works in it. |
+| `.ranch/env/<repo>/.env` | Shared env, linked into every checkout as `.env`. Put secrets here; ranch never reads it. |
+| `.ranch/env/<repo>/.env.local` | Template, rendered into each checkout's `.env.local` with that workspace's tokens |
+| `.ranch/checkouts/<repo>/` | ranch's source cache. New checkouts clone from it; nobody works in it. |
 
 - **Repos:** `apply` clones missing checkouts. It never changes an existing checkout: no fetch, no pull. `status` reports drift (another `origin`, uncommitted changes).
 - **Tokens:** `{port.<name>}`, `{workspace.id}`, `{workspace.label}`, `{workspace.cwd}`, `{repo.<name>.path}` and `{var.<name>}`, in commands, env values and templates. Other braces, such as `${HOME}`, stay as they are. A typo such as `{port.wbe}` is an error.

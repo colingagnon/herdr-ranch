@@ -1,10 +1,10 @@
 # Env files per repo: one shared .env, and a .env.local per workspace.
 #
-# Beside this file, env/<repo>/ holds the repo's env files:
-# - env/<repo>/.env is shared. Each checkout gets .env as a link to it.
+# Beside this file, .ranch/env/<repo>/ holds the repo's env files:
+# - .ranch/env/<repo>/.env is shared. Each checkout gets .env as a link to it.
 #   Put values that are the same everywhere here, and secrets: ranch never
 #   reads it.
-# - env/<repo>/.env.local is a template. Each checkout gets its own
+# - .ranch/env/<repo>/.env.local is a template. Each checkout gets its own
 #   .env.local, rendered with that workspace's tokens. Edit the template,
 #   not the rendered file: `apply` writes it again.
 #
