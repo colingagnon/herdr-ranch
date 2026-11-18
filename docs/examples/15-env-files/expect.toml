@@ -12,7 +12,7 @@ contains = [
 
 [[file]]
 path = "beta/app/.env.local"
-contains = ["APP_NAME=beta", "DATABASE_URL=postgres://localhost/beta_dev"]
+contains = ["APP_NAME=beta", "DATABASE_URL=postgres://localhost/beta_dev", "APP_DIR={root}/beta/app"]
 
 [[link]]
 path = "alpha/app/.env"

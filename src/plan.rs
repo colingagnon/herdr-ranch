@@ -371,14 +371,55 @@ pub fn is_slug(s: &str) -> bool {
         && bytes.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// `path` made absolute against `parent` (or HOME for `~`). It may not
-/// exist yet.
+/// `path` made absolute against `parent` (or HOME for `~`), in the same
+/// form herdr reports: the longest existing part canonicalized, and `.`
+/// and `..` removed from the rest. The path may not exist yet.
 fn absolute(parent: &Path, path: &str, home: Option<&Path>, ctx: &str) -> Result<PathBuf> {
-    if path == "~" || path.starts_with("~/") {
+    let joined = if path == "~" || path.starts_with("~/") {
         let home = home.with_context(|| format!("{ctx}: `~` used but HOME is not set"))?;
-        return Ok(home.join(path.trim_start_matches('~').trim_start_matches('/')));
+        home.join(path.trim_start_matches('~').trim_start_matches('/'))
+    } else {
+        parent.join(path)
+    };
+    Ok(canonical_prefix(&normalize(&joined)))
+}
+
+/// Remove `.` and `..` components without touching the disk.
+fn normalize(path: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
     }
-    Ok(parent.join(path))
+    out
+}
+
+/// Canonicalize the longest existing ancestor of `path` (resolving
+/// symlinks, as herdr does), and keep the rest as it is.
+fn canonical_prefix(path: &Path) -> PathBuf {
+    let mut existing = path.to_path_buf();
+    let mut rest = Vec::new();
+    while !existing.exists() {
+        match (
+            existing.file_name().map(ToOwned::to_owned),
+            existing.parent(),
+        ) {
+            (Some(name), Some(parent)) => {
+                rest.push(name);
+                existing = parent.to_path_buf();
+            }
+            _ => return path.to_path_buf(),
+        }
+    }
+    let mut out = existing.canonicalize().unwrap_or(existing);
+    out.extend(rest.iter().rev());
+    out
 }
 
 /// Resolve `path` against `parent` (or HOME for `~`). It must be a folder.
@@ -530,6 +571,15 @@ fn chain(direction: Direction, ratio: Option<f64>, mut nodes: Vec<Value>) -> Val
 mod tests {
     use super::{Direction, chain, is_slug};
     use serde_json::json;
+
+    #[test]
+    fn paths_lose_dots_and_resolve_existing_parts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = tmp.path().join("setup");
+        std::fs::create_dir_all(&base).unwrap();
+        let got = super::absolute(&base, "../work/./shop", None, "test").unwrap();
+        assert_eq!(got, tmp.path().canonicalize().unwrap().join("work/shop"));
+    }
 
     #[test]
     fn slugs() {

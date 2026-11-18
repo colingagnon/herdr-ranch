@@ -34,7 +34,7 @@ vars = { db = "alpha_dev" }
 
 [[workspace]]
 label = "beta"
-cwd = "beta"
+cwd = "./tmp/../beta"               # paths are normalized: this is "beta"
 repos = ["app"]
 vars = { db = "beta_dev" }
 
