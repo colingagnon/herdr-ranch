@@ -1,6 +1,6 @@
 # herdr-ranch
 
-Declarative workspaces for [herdr](https://herdr.dev). One TOML file declares your workspaces, tabs, panes, the programs in them, and your coding agents. ranch builds what is missing, starts each program only when you open its workspace, and gives each agent its own memory.
+Declarative workspaces for [herdr](https://herdr.dev). One TOML file declares your workspaces, tabs, panes, the programs in them, and your coding agents. ranch builds what is missing, starts each program only when you open its workspace, and can give each agent its own memory.
 
 > **Status:** early draft (0.1). Linux and macOS. Tested with herdr 0.9.5.
 
@@ -9,7 +9,7 @@ Declarative workspaces for [herdr](https://herdr.dev). One TOML file declares yo
 - **One file, whole session.** Workspaces, tabs, splits, working folders, env and commands, in `ranch.toml`.
 - **Nothing runs until you need it.** A program starts the first time its workspace gets focus after a server start. Dormant workspaces cost nothing.
 - **Survives restarts.** After a cold herdr restart, programs start again with their env (herdr itself drops both), and agents resume their own conversations.
-- **Agents with their own memory.** Two Claude Code agents in the same folder no longer share one memory store.
+- **Agents with their own memory (opt-in).** With `memory = "own"`, two Claude Code agents in the same folder no longer share one memory store.
 - **Safe to re-run.** `ranch apply` only adds what is missing. It never closes or moves anything.
 
 ## Install
@@ -152,11 +152,11 @@ Beside `ranch.toml`:
 ```toml
 agent = "reviewer"    # identity: <workspace id>/reviewer
 kind = "claude"       # Claude Code adapter
-memory = "own"        # default; "none" turns memory off
+memory = "own"        # opt-in; the default leaves Claude's memory as it is; "none" turns it off
 ```
 
 - The identity is `<workspace id>/<agent>`. The workspace id is its label, or `id = "..."` when the label is not a slug.
-- ranch starts Claude Code with `--settings <file> --name <identity>`. The settings file points `autoMemoryDirectory` at `~/.claude/agent-memory/<workspace>/<agent>`. ranch creates that folder and never deletes it.
+- ranch starts Claude Code with `--settings <file> --name <identity>`. With `memory = "own"`, the settings file points `autoMemoryDirectory` at `~/.claude/agent-memory/<workspace>/<agent>`. ranch creates that folder and never deletes it.
 - Shared facts for all agents of a workspace belong in `AGENTS.md` or `CLAUDE.md`, not in memory.
 
 ### The `claude` wrapper
@@ -174,7 +174,7 @@ export PATH="$HOME/.local/share/ranch/bin:$PATH"   # in your shell profile
 | Where you type `claude` | What happens |
 |---|---|
 | A declared agent's pane | Its `--settings` and `--name` are added |
-| Another pane in a ranch workspace | Memory goes to `~/.claude/agent-memory/_quarantine`, with a warning |
+| Another pane in a workspace where an agent has `memory = "own"` | Memory goes to `~/.claude/agent-memory/_quarantine`, with a warning |
 | Anywhere else | The real `claude` runs unchanged |
 
 ## Documentation

@@ -26,7 +26,8 @@ pub enum Decision {
         /// The agent's generated settings file.
         settings: PathBuf,
     },
-    /// A pane in a ranch workspace with no agent: memory to quarantine.
+    /// A pane with no agent, in a workspace where an agent has its own
+    /// memory: memory to quarantine.
     Quarantine {
         /// The quarantine settings file.
         settings: PathBuf,
@@ -90,7 +91,7 @@ pub fn decide() -> Result<Decision> {
         return agent(id);
     }
     let workspace_id = std::env::var("HERDR_WORKSPACE_ID").unwrap_or_default();
-    if state.manages_workspace(&workspace_id) {
+    if state.uses_own_memory(&workspace_id) {
         return Ok(Decision::Quarantine {
             settings: quarantine_settings()?,
         });

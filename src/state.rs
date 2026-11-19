@@ -102,6 +102,18 @@ impl State {
             || self.panes.values().any(|p| p.workspace_id == workspace_id)
     }
 
+    /// Whether an agent in this workspace has `memory = "own"`. Only then
+    /// does a start with no identity risk the shared per-folder memory.
+    pub fn uses_own_memory(&self, workspace_id: &str) -> bool {
+        self.panes.values().any(|p| {
+            p.workspace_id == workspace_id
+                && p.program
+                    .agent
+                    .as_ref()
+                    .is_some_and(|a| a.memory == crate::config::Memory::Own)
+        })
+    }
+
     /// The token values of a workspace (empty when unknown).
     pub fn tokens(&self, workspace_id: &str) -> Tokens {
         self.workspaces

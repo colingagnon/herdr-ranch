@@ -188,7 +188,7 @@ pub struct Node {
     pub agent: Option<String>,
     /// Agent kind, for the memory adapter.
     pub kind: Option<AgentKind>,
-    /// Agent memory. Default: [`Memory::Own`].
+    /// Agent memory. Default: [`Memory::Default`].
     pub memory: Option<Memory>,
     /// Makes this node a split.
     pub split: Option<Direction>,
@@ -210,9 +210,12 @@ pub enum Start {
 }
 
 /// Agent memory.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Memory {
+    /// Claude's own default: memory per working folder. ranch changes nothing.
+    #[default]
+    Default,
     /// Its own memory folder.
     Own,
     /// No memory.

@@ -63,10 +63,12 @@ fn memory_setting(name: &str) -> String {
     format!("~/{MEMORY_ROOT}/{name}")
 }
 
-/// Plan time: the agent's settings file and memory folder, plus the
-/// quarantine settings and folder that the [`wrapper`] uses.
+/// Plan time: the agent's settings file (empty for `memory = "default"`)
+/// and memory folder. With `memory = "own"`, also the quarantine settings
+/// and folder that the [`wrapper`] uses.
 pub fn prepare(agent: &AgentRef, home: Option<&Path>, files: &mut AgentFiles) -> Result<()> {
     let content = match agent.memory {
+        Memory::Default => json!({}),
         Memory::Own => {
             if let Some(home) = home {
                 files.dirs.insert(memory_dir(home, &agent.id));
@@ -76,6 +78,9 @@ pub fn prepare(agent: &AgentRef, home: Option<&Path>, files: &mut AgentFiles) ->
         Memory::None => json!({ "autoMemoryEnabled": false }),
     };
     files.files.insert(settings_path(&agent.id)?, content);
+    if agent.memory != Memory::Own {
+        return Ok(());
+    }
     files.files.insert(
         quarantine_settings()?,
         json!({ "autoMemoryDirectory": memory_setting(QUARANTINE) }),

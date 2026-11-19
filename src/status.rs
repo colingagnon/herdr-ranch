@@ -550,6 +550,7 @@ impl std::fmt::Display for Status {
                         }
                     ),
                     (None, Memory::None) => "memory off".to_owned(),
+                    (None, Memory::Default) => "memory: Claude default (per folder)".to_owned(),
                     (None, Memory::Own) => "memory: no adapter".to_owned(),
                 };
                 writeln!(f, "  {}  {memory}", a.id)?;

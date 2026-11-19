@@ -10,9 +10,10 @@
 #   claude --settings <state>/agents/alpha/maintainer.settings.json \
 #          --name alpha/maintainer
 #
-# `memory = "own"` (the default) gives each agent its own auto-memory
+# `memory = "own"` (opt-in) gives each agent its own auto-memory
 # folder: ~/.claude/agent-memory/<workspace>/<agent>. Agents in the same
 # folder no longer share one memory. `memory = "none"` turns memory off.
+# Without `memory`, Claude keeps its own default (memory per folder).
 #
 # The pane also gets RANCH_AGENT_ID=<workspace>/<agent> in its env.
 # Memory folders are created when missing and never deleted.
@@ -24,6 +25,7 @@ cwd = "."
   [[workspace.tab]]
   label = "Maintainer"
   agent = "maintainer"
+  memory = "own"
   kind = "claude"
   command = ["claude"]
   resume = ["claude", "--resume", "{session_id}"]
@@ -44,5 +46,6 @@ cwd = "."
   [[workspace.tab]]
   label = "Maintainer"
   agent = "maintainer"
+  memory = "own"
   kind = "claude"
   command = ["claude"]

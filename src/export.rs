@@ -288,8 +288,14 @@ fn program(t: &mut Table, pane: &ManagedPane, ws_env: &std::collections::BTreeMa
                 Toml::try_from(kind).expect("an enum serializes"),
             );
         }
-        if agent.memory == Memory::None {
-            t.insert("memory".into(), Toml::from("none"));
+        match agent.memory {
+            Memory::Default => {}
+            Memory::Own => {
+                t.insert("memory".into(), Toml::from("own"));
+            }
+            Memory::None => {
+                t.insert("memory".into(), Toml::from("none"));
+            }
         }
     }
     t.insert("command".into(), strings(&p.command));

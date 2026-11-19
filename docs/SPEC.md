@@ -95,7 +95,7 @@ A tab is a node with a `label`. A node is a pane or a split.
 | `panes` | tab, split | Child nodes, in order |
 | `agent` | tab, pane | Agent slug. Needs `command`. |
 | `kind` | tab, pane | Agent kind for the adapter. v1: `claude`. Needs `agent`. |
-| `memory` | tab, pane | `own` (default) or `none`. Needs `agent`. |
+| `memory` | tab, pane | `default` (Claude's own per-folder memory; ranch changes nothing), `own` or `none`. Needs `agent`. |
 
 herdr splits are binary. A split of n panes becomes a chain: `right(a, right(b, c))`. **Tested** (example 05).
 
@@ -225,6 +225,7 @@ herdr still records each agent session, so ranch resumes it on focus. **Tested**
 ### 9.1 Claude Code adapter (`kind = "claude"`)
 
 - At `apply`, ranch writes `<state>/agents/<workspace>/<agent>.settings.json`:
+  - `memory = "default"` (the default): `{}`. Claude keeps its own memory per working folder. Opt in to the others.
   - `memory = "own"`: `{"autoMemoryDirectory": "~/.claude/agent-memory/<workspace>/<agent>"}`. ranch creates the folder if it is missing, and it never deletes it.
   - `memory = "none"`: `{"autoMemoryEnabled": false}`.
 - `ranch run` starts the agent as `claude --settings <file> --name <agent_id> <args>`, for both `command` and `resume`. The state keeps the command as declared; the adapter adds its flags at start time. **Tested** (example 11, unit tests).
@@ -247,7 +248,7 @@ For a `claude` that someone types by hand in a pane, for example after a cold re
 
 ### 9.3 No identity: quarantine
 
-- In a pane of a workspace in the ranch file (one that `apply` created or matched), with no agent identity: the wrapper adds `--settings <state>/agents/_quarantine.settings.json` (`autoMemoryDirectory = ~/.claude/agent-memory/_quarantine`). It prints a warning and sets `CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX=unassigned`. **Tested** (example 12).
+- In a pane with no agent identity, in a workspace where an agent has `memory = "own"`: the wrapper adds `--settings <state>/agents/_quarantine.settings.json` (`autoMemoryDirectory = ~/.claude/agent-memory/_quarantine`). It prints a warning and sets `CLAUDE_REMOTE_CONTROL_SESSION_NAME_PREFIX=unassigned`. **Tested** (example 12).
 - In a workspace that is not in the ranch file: unchanged. **Tested** (example 12).
 - `ranch status` lists quarantine notes for the operator to sort.
 

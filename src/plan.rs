@@ -535,7 +535,7 @@ fn pane(n: &Node, cwd: &Path, nctx: &NodeCtx, ctx: &str, leaves: &mut Vec<Leaf>)
             Some(AgentDecl {
                 slug: slug.clone(),
                 kind: n.kind,
-                memory: n.memory.unwrap_or(Memory::Own),
+                memory: n.memory.unwrap_or_default(),
             })
         }
     };
