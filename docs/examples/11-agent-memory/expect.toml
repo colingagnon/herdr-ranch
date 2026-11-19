@@ -70,3 +70,13 @@ log = [
   "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer --resume stub-session",
   "claude --settings {state}/agents/alpha/scratch.settings.json --name alpha/scratch",
 ]
+
+# `apply` writes the agents file beside the ranch file: every agent with
+# its id and memory, for agents that import it (`@.ranch/agents.md`).
+[[file]]
+path = ".ranch/agents.md"
+contains = [
+  "| `alpha/maintainer` | alpha | Maintainer | claude | own: `~/.claude/agent-memory/alpha/maintainer` |",
+  "| `alpha/scratch` | alpha | Scratch | claude | off |",
+  "A tab label is not an agent name.",
+]

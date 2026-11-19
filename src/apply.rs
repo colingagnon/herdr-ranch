@@ -99,6 +99,8 @@ pub fn apply(client: &Client, plan: &Plan) -> Result<Diff> {
     }
     plan.ports.save()?;
     state.save(session)?;
+    let roster = crate::roster::write(plan)?;
+    eprintln!("ranch: wrote {}", roster.display());
 
     let focused = focused_before.or(first_new);
     if let Some(ws) = &focused {

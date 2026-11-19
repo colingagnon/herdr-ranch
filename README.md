@@ -158,6 +158,7 @@ memory = "own"        # opt-in; the default leaves Claude's memory as it is; "no
 - The identity is `<workspace id>/<agent>`. The workspace id is its label, or `id = "..."` when the label is not a slug.
 - ranch starts Claude Code with `--settings <file> --name <identity>`. With `memory = "own"`, the settings file points `autoMemoryDirectory` at `~/.claude/agent-memory/<workspace>/<agent>`. ranch creates that folder and never deletes it.
 - Shared facts for all agents of a workspace belong in `AGENTS.md` or `CLAUDE.md`, not in memory.
+- `apply` writes `.ranch/agents.md`: every agent with its id and memory, and how to work in the setup. To let your agents read it, add `@.ranch/agents.md` to a `CLAUDE.md` or `AGENTS.md` above your workspaces. ranch never edits those files.
 
 ### The `claude` wrapper
 
@@ -179,6 +180,7 @@ export PATH="$HOME/.local/share/ranch/bin:$PATH"   # in your shell profile
 
 ## Documentation
 
+- [docs/agents.md](docs/agents.md): for a coding agent that manages your setup. Point your agent at it.
 - [docs/examples/](docs/examples/README.md): one folder per feature. Each `ranch.toml` explains itself; the test suite runs every example.
 - [docs/SPEC.md](docs/SPEC.md): the full specification, decisions and open questions.
 

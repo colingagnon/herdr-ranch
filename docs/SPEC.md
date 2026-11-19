@@ -256,6 +256,12 @@ For a `claude` that someone types by hand in a pane, for example after a cold re
 
 Facts that all agents in a workspace need belong in curated files (`AGENTS.md`, `CLAUDE.md`), not in auto-memory. ranch does not create a shared memory mode.
 
+### 9.5 The agents file
+
+- `apply` writes `.ranch/agents.md` beside the ranch file, each time, so it matches the file. It holds short rules for working in the setup (ids, start and resume, the layout comes from the ranch file) and one row per agent: id, workspace, tab, kind and memory. The memory text comes from the adapter. **Tested** (example 11).
+- It is opt-in to read: an agent sees it only if the user imports it, for example `@.ranch/agents.md` in a `CLAUDE.md` above the workspaces. ranch never edits the user's files.
+- [docs/agents.md](agents.md) is the guide for an agent that manages a setup with ranch.
+
 ## 10. State and files
 
 | Path | Content | Owner |

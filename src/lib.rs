@@ -21,6 +21,7 @@ pub mod paths;
 pub mod plan;
 pub mod ports;
 pub mod repo;
+pub mod roster;
 pub mod run;
 pub mod shell;
 pub mod state;

@@ -104,6 +104,14 @@ pub fn can_resume(agent: Option<&AgentRef>, id: &str) -> bool {
     }
 }
 
+/// Where the agent's memory is, in a few words, for the agents file.
+pub fn memory_note(agent: &AgentRef) -> String {
+    match agent.kind {
+        Some(AgentKind::Claude) => claude::memory_note(agent),
+        None => "not managed (no `kind`)".to_owned(),
+    }
+}
+
 /// The binary names that have a wrapper.
 const WRAPPED: [&str; 1] = [claude::BINARY];
 

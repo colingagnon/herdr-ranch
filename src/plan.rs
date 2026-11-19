@@ -33,6 +33,8 @@ pub struct Plan {
     pub ports: Registry,
     /// Ports that this plan assigns for the first time: key and port.
     pub new_ports: Vec<(String, u16)>,
+    /// The folder of the ranch file.
+    pub base: PathBuf,
 }
 
 /// A checked workspace.
@@ -294,6 +296,7 @@ pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
         repos: config.repos.clone(),
         ports,
         new_ports,
+        base: base.to_path_buf(),
     })
 }
 
