@@ -15,7 +15,7 @@ pub mod claude;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -93,6 +93,33 @@ pub fn launch(
         Some(AgentKind::Claude) => claude::launch_argv(agent, argv)?,
     };
     Ok((argv, env))
+}
+
+/// Whether the agent can resume session `id`. An agent kind without an
+/// adapter, or without a way to tell, always can.
+pub fn can_resume(agent: Option<&AgentRef>, id: &str) -> bool {
+    match agent.and_then(|a| a.kind) {
+        Some(AgentKind::Claude) => claude::session_saved(id),
+        None => true,
+    }
+}
+
+/// The binary names that have a wrapper.
+const WRAPPED: [&str; 1] = [claude::BINARY];
+
+/// Make `bin` hold one link per wrapped binary name, each to the ranch
+/// binary `ranch`. Links that point elsewhere are replaced.
+pub fn link_wrappers(bin: &Path, ranch: &Path) -> Result<()> {
+    std::fs::create_dir_all(bin)?;
+    for name in WRAPPED {
+        let link = bin.join(name);
+        if std::fs::read_link(&link).ok().as_deref() != Some(ranch) {
+            let _ = std::fs::remove_file(&link);
+            std::os::unix::fs::symlink(ranch, &link)
+                .with_context(|| format!("link {}", link.display()))?;
+        }
+    }
+    Ok(())
 }
 
 /// A wrapper entry point: runs in place of an agent's own binary.

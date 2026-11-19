@@ -159,9 +159,11 @@ memory = "own"        # default; "none" turns memory off
 - ranch starts Claude Code with `--settings <file> --name <identity>`. The settings file points `autoMemoryDirectory` at `~/.claude/agent-memory/<workspace>/<agent>`. ranch creates that folder and never deletes it.
 - Shared facts for all agents of a workspace belong in `AGENTS.md` or `CLAUDE.md`, not in memory.
 
-### The `claude` wrapper (optional)
+### The `claude` wrapper
 
-A `claude` that you type by hand does not get these flags. The wrapper fixes that: link the ranch binary as `claude` in a folder that comes before the real `claude` on your PATH:
+A `claude` that you type by hand does not get these flags. The wrapper fixes that, with nothing to install: in each pane that ranch starts a program in, the start line puts a `claude` link to the ranch binary first on that shell's PATH. Exit the agent, type `claude`, and it gets its identity back. The declared program itself runs without the wrapper.
+
+To get the same in panes that ranch does not start (plain shells), link it yourself, in a folder before the real `claude` on your PATH:
 
 ```bash
 mkdir -p ~/.local/share/ranch/bin

@@ -11,9 +11,11 @@
 //! from the herdr socket file, which herdr creates new at each server
 //! start, so every hook computes the same id without a race.
 //!
-//! A start types ` <ranch> run` into the pane's idle shell. The leading
-//! space keeps the line out of shell history (bash `ignorespace`, zsh
-//! `HIST_IGNORE_SPACE`, fish). `ranch run` then becomes the program.
+//! A start types ` PATH=<bin>:$PATH; <ranch> run` into the pane's idle
+//! shell. The leading space keeps the line out of shell history (bash
+//! `ignorespace`, zsh `HIST_IGNORE_SPACE`, fish). `ranch run` then becomes
+//! the program. `<bin>` holds the agent wrappers, so an agent typed by
+//! hand in that pane later still gets its flags, with no global install.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -140,12 +142,13 @@ pub fn start_where(
 ) -> Result<()> {
     let run = run_id(client)?;
     let ranch = std::env::current_exe()?;
+    let bin = wrapper_bin(&ranch)?;
     let session = client.session();
     for (pane_id, pane) in State::load(session)?.panes.iter().filter(|(_, p)| pick(p)) {
         if !claim(session, &run, pane_id)? {
             continue; // started (or found busy) earlier in this run
         }
-        if let Err(e) = start_pane(client, &ranch, pane_id, pane, log) {
+        if let Err(e) = start_pane(client, &ranch, &bin, pane_id, pane, log) {
             writeln!(log, "{pane_id}: {e:#}")?;
         }
     }
@@ -156,6 +159,7 @@ pub fn start_where(
 fn start_pane(
     client: &Client,
     ranch: &Path,
+    bin: &Path,
     pane_id: &str,
     pane: &ManagedPane,
     log: &mut dyn Write,
@@ -175,7 +179,11 @@ fn start_pane(
     }
     client.call(
         "pane.send_input",
-        json!({ "pane_id": pane_id, "text": start_line(ranch), "keys": ["enter"] }),
+        json!({
+            "pane_id": pane_id,
+            "text": start_line(ranch, bin, Shell::of_pid(shell.unwrap_or_default())),
+            "keys": ["enter"]
+        }),
     )?;
     writeln!(
         log,
@@ -186,9 +194,53 @@ fn start_pane(
 }
 
 /// The line typed into a pane. The leading space keeps it out of shell
-/// history.
-pub fn start_line(ranch: &Path) -> String {
-    format!(" {} run", quote(&ranch.display().to_string()))
+/// history. It puts `bin` first on the shell's own PATH, which stays set
+/// after the program exits.
+pub fn start_line(ranch: &Path, bin: &Path, shell: Shell) -> String {
+    let bin = quote(&bin.display().to_string());
+    let ranch = quote(&ranch.display().to_string());
+    match shell {
+        Shell::Fish => format!(" set -gx PATH {bin} $PATH; {ranch} run"),
+        Shell::Posix => format!(" PATH={bin}:\"$PATH\"; {ranch} run"),
+    }
+}
+
+/// The kind of shell in a pane, for the syntax of the start line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shell {
+    /// sh, bash, zsh and the like.
+    Posix,
+    /// fish.
+    Fish,
+}
+
+impl Shell {
+    /// The shell with process id `pid`, from its process name. Unknown
+    /// shells count as POSIX.
+    pub fn of_pid(pid: u64) -> Self {
+        let name = std::fs::read_to_string(format!("/proc/{pid}/comm"))
+            .ok()
+            .or_else(|| {
+                std::process::Command::new("ps")
+                    .args(["-o", "comm=", "-p", &pid.to_string()])
+                    .output()
+                    .ok()
+                    .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+            })
+            .unwrap_or_default();
+        if name.trim().trim_start_matches('-').ends_with("fish") {
+            Self::Fish
+        } else {
+            Self::Posix
+        }
+    }
+}
+
+/// The folder with the agent wrappers, in the plugin state folder.
+pub fn wrapper_bin(ranch: &Path) -> Result<PathBuf> {
+    let bin = paths::state_dir()?.join("bin");
+    crate::agent::link_wrappers(&bin, ranch)?;
+    Ok(bin)
 }
 
 /// The hooks that herdr runs from the plugin manifest.
@@ -232,15 +284,23 @@ pub fn run(hook: Hook) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::start_line;
+    use super::{Shell, start_line};
     use std::path::Path;
 
     #[test]
-    fn start_line_has_a_leading_space_and_quotes_the_path() {
+    fn start_line_has_a_leading_space_sets_path_and_quotes() {
+        let bin = Path::new("/st/bin");
         assert_eq!(
-            start_line(Path::new("/opt/ranch/target/release/ranch")),
-            " /opt/ranch/target/release/ranch run"
+            start_line(Path::new("/opt/ranch"), bin, Shell::Posix),
+            " PATH=/st/bin:\"$PATH\"; /opt/ranch run"
         );
-        assert_eq!(start_line(Path::new("/a b/ranch")), " '/a b/ranch' run");
+        assert_eq!(
+            start_line(Path::new("/a b/ranch"), bin, Shell::Posix),
+            " PATH=/st/bin:\"$PATH\"; '/a b/ranch' run"
+        );
+        assert_eq!(
+            start_line(Path::new("/opt/ranch"), bin, Shell::Fish),
+            " set -gx PATH /st/bin $PATH; /opt/ranch run"
+        );
     }
 }

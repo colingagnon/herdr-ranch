@@ -13,7 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Start on focus: programs start the first time their workspace gets focus after a server start, through herdr's `[[startup]]` and `workspace.focused` hooks. `start = "eager"` starts at once.
 - Agent resume on focus with `resume = [..., "{session_id}"]`, using herdr's recorded agent session.
 - Agent identity (`<workspace>/<agent>`) and per-agent memory for Claude Code (`kind = "claude"`, `memory = "own" | "none"`).
-- The `claude` wrapper: identity for hand-typed starts, quarantine for panes without an agent.
+- The `claude` wrapper: identity for hand-typed starts, quarantine for panes without an agent. Ranch panes get it from their start line, with no install.
+- Resume only a Claude conversation that was saved; an unused one starts a new conversation.
 - `ranch plan`: what `apply` would do, with `--exit-code` (2 when changes are pending) and `--json`.
 - `ranch status`: hooks, herdr setting, pane states, agent memory, orphans, quarantine, wrapper, problems; `--json`.
 - `ranch export`: a ranch file from the live server; managed panes exact, other panes as comments with suggestions.

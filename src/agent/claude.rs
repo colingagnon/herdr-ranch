@@ -26,6 +26,19 @@ pub const MEMORY_ROOT: &str = ".claude/agent-memory";
 /// The memory folder for starts with no known identity.
 pub const QUARANTINE: &str = "_quarantine";
 
+/// Whether Claude Code saved conversation `id`. It saves a conversation
+/// only after its first message, so `--resume` of an unused one fails.
+/// Looks in every project folder under `~/.claude/projects`.
+pub fn session_saved(id: &str) -> bool {
+    let Some(home) = std::env::var_os("HOME") else {
+        return true;
+    };
+    let file = format!("{id}.jsonl");
+    std::fs::read_dir(Path::new(&home).join(".claude/projects"))
+        .map(|dirs| dirs.flatten().any(|d| d.path().join(&file).is_file()))
+        .unwrap_or(true)
+}
+
 /// The generated settings file of an agent.
 pub fn settings_path(agent_id: &str) -> Result<PathBuf> {
     Ok(paths::state_dir()?
