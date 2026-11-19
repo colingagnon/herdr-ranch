@@ -15,7 +15,7 @@ pub mod claude;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -120,12 +120,7 @@ const WRAPPED: [&str; 1] = [claude::BINARY];
 pub fn link_wrappers(bin: &Path, ranch: &Path) -> Result<()> {
     std::fs::create_dir_all(bin)?;
     for name in WRAPPED {
-        let link = bin.join(name);
-        if std::fs::read_link(&link).ok().as_deref() != Some(ranch) {
-            let _ = std::fs::remove_file(&link);
-            std::os::unix::fs::symlink(ranch, &link)
-                .with_context(|| format!("link {}", link.display()))?;
-        }
+        crate::paths::ensure_link(&bin.join(name), ranch)?;
     }
     Ok(())
 }

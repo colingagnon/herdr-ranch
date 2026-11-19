@@ -41,13 +41,25 @@ pub fn target(client: &Client) -> Result<(Vec<String>, BTreeMap<String, String>)
     }
 }
 
-/// PATH without the wrapper folder that the start line put first. The
-/// declared program runs as declared; the wrappers are for what the user
-/// types in the shell afterwards.
-fn path_without_wrappers() -> Result<std::ffi::OsString> {
+/// The program to exec for `name`: a path as it is, or else the first
+/// match on PATH outside the wrapper folder. The declared program runs as
+/// declared; the wrappers are for what the user types in the shell. The
+/// program keeps the full PATH, so `ranch` and the wrappers stay usable
+/// from inside it.
+fn resolve(name: &str) -> Result<std::path::PathBuf> {
+    use std::os::unix::fs::PermissionsExt;
+    if name.contains('/') {
+        return Ok(name.into());
+    }
     let bin = crate::paths::state_dir()?.join("bin");
     let path = std::env::var_os("PATH").unwrap_or_default();
-    Ok(std::env::join_paths(std::env::split_paths(&path).filter(|d| *d != bin))?)
+    std::env::split_paths(&path)
+        .filter(|d| *d != bin)
+        .map(|d| d.join(name))
+        .find(|c| {
+            std::fs::metadata(c).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        })
+        .with_context(|| format!("`{name}` is not on PATH"))
 }
 
 /// `ranch run`: replace this process with the pane's program. Returns only
@@ -56,10 +68,10 @@ pub fn exec() -> Result<()> {
     use std::os::unix::process::CommandExt;
     let (argv, env) = target(&Client::new(None)?)?;
     let (program, args) = argv.split_first().context("empty command")?;
-    let err = std::process::Command::new(program)
+    let err = std::process::Command::new(resolve(program)?)
+        .arg0(program)
         .args(args)
         .envs(env)
-        .env("PATH", path_without_wrappers()?)
         .exec();
     Err(err).with_context(|| format!("run {program}"))
 }

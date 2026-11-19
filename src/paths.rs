@@ -5,7 +5,7 @@
 //! outside a plugin hook (for example `ranch apply` in a shell), it uses
 //! the same folders that herdr would give it.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 
@@ -26,6 +26,17 @@ fn xdg(var: &str, fallback: &str) -> Result<PathBuf> {
         Some(dir) if !dir.is_empty() => Ok(dir.into()),
         _ => Ok(home()?.join(fallback)),
     }
+}
+
+/// Make `link` a symlink to `target`. A link that points elsewhere, or a
+/// file in its place, is replaced.
+pub fn ensure_link(link: &Path, target: &Path) -> Result<()> {
+    if std::fs::read_link(link).ok().as_deref() != Some(target) {
+        let _ = std::fs::remove_file(link);
+        std::os::unix::fs::symlink(target, link)
+            .with_context(|| format!("link {}", link.display()))?;
+    }
+    Ok(())
 }
 
 /// The plugin config folder: `$HERDR_PLUGIN_CONFIG_DIR`, else

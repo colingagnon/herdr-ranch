@@ -519,8 +519,11 @@ impl std::fmt::Display for Status {
             "wrapper   {}",
             match (&self.wrapper.claude_on_path, self.wrapper.is_ranch) {
                 (Some(_), true) => "claude on PATH is the ranch wrapper".to_owned(),
-                (Some(p), false) => format!("not installed (claude on PATH: {})", p.display()),
-                (None, _) => "not installed (no claude on PATH)".to_owned(),
+                (Some(p), false) => format!(
+                    "in ranch panes (from the start line); not on this PATH (claude: {})",
+                    p.display()
+                ),
+                (None, _) => "in ranch panes (from the start line); no claude on this PATH".to_owned(),
             }
         )?;
         writeln!(f, "\npanes ({})", self.panes.len())?;

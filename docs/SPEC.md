@@ -241,7 +241,7 @@ herdr still records each agent session, so ranch resumes it on focus. **Tested**
 
 For a `claude` that someone types by hand in a pane, for example after a cold restart.
 
-- The ranch binary acts as the wrapper when it runs under the name `claude`. Each start line puts `<state>/bin` (a `claude` link to ranch) first on the pane shell's PATH (`set -gx` for fish), so ranch panes need no install; `ranch run` removes that folder from the program's PATH. For other panes the operator can link it into a folder before the real `claude` on PATH. It finds the real `claude` later on PATH, or at `RANCH_REAL_CLAUDE`.
+- The ranch binary acts as the wrapper when it runs under the name `claude`. Each start line puts `<state>/bin` (links `ranch` and `claude` to the ranch binary) first on the pane shell's PATH (`set -gx` for fish), so ranch panes need no install. `ranch run` looks up the declared program outside that folder, so it runs as declared, and the program keeps the full PATH. For other panes the operator can link it into a folder before the real `claude` on PATH. It finds the real `claude` later on PATH, or at `RANCH_REAL_CLAUDE`.
 - Outside herdr (`HERDR_ENV` not set), it runs the real `claude` unchanged.
 - With an identity (§6), it adds `--settings` and `--name` unless the caller passed them. ranch's own starts already have them, so the wrapper adds nothing to those. **Tested** (example 12).
 - It must never block a start. On any error, it runs the real `claude` unchanged.

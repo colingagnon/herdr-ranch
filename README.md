@@ -26,7 +26,7 @@ herdr runs `cargo build --release --locked` during install. The binary is then a
 herdr plugin list --plugin colingagnon.ranch --json
 ```
 
-Put `ranch` on your PATH, for example with a link in `~/.local/bin`.
+In every pane that ranch starts a program in, `ranch` is already on PATH. For your other shells, and for the first `apply`, put it on your PATH yourself, for example with a link in `~/.local/bin`. Run `ranch` in the folder of your `ranch.toml`, or pass `--config <file>`.
 
 ### Required herdr setting
 
@@ -162,7 +162,7 @@ memory = "own"        # opt-in; the default leaves Claude's memory as it is; "no
 
 ### The `claude` wrapper
 
-A `claude` that you type by hand does not get these flags. The wrapper fixes that, with nothing to install: in each pane that ranch starts a program in, the start line puts a `claude` link to the ranch binary first on that shell's PATH. Exit the agent, type `claude`, and it gets its identity back. The declared program itself runs without the wrapper.
+A `claude` that you type by hand does not get these flags. The wrapper fixes that, with nothing to install: in each pane that ranch starts a program in, the start line puts a folder with `ranch` and a `claude` link to it first on that shell's PATH. Exit the agent, type `claude`, and it gets its identity back. The declared program itself runs without the wrapper.
 
 To get the same in panes that ranch does not start (plain shells), link it yourself, in a folder before the real `claude` on your PATH:
 

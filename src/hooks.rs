@@ -14,8 +14,9 @@
 //! A start types ` PATH=<bin>:$PATH; <ranch> run` into the pane's idle
 //! shell. The leading space keeps the line out of shell history (bash
 //! `ignorespace`, zsh `HIST_IGNORE_SPACE`, fish). `ranch run` then becomes
-//! the program. `<bin>` holds the agent wrappers, so an agent typed by
-//! hand in that pane later still gets its flags, with no global install.
+//! the program. `<bin>` holds `ranch` and the agent wrappers, so `ranch`
+//! works in that pane, and an agent typed by hand later still gets its
+//! flags, with no global install.
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -236,10 +237,12 @@ impl Shell {
     }
 }
 
-/// The folder with the agent wrappers, in the plugin state folder.
+/// The folder that the start line puts first on a pane's PATH, in the
+/// plugin state folder: `ranch` itself, and the agent wrappers.
 pub fn wrapper_bin(ranch: &Path) -> Result<PathBuf> {
     let bin = paths::state_dir()?.join("bin");
     crate::agent::link_wrappers(&bin, ranch)?;
+    paths::ensure_link(&bin.join("ranch"), ranch)?;
     Ok(bin)
 }
 
