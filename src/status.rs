@@ -523,7 +523,8 @@ impl std::fmt::Display for Status {
                     "in ranch panes (from the start line); not on this PATH (claude: {})",
                     p.display()
                 ),
-                (None, _) => "in ranch panes (from the start line); no claude on this PATH".to_owned(),
+                (None, _) =>
+                    "in ranch panes (from the start line); no claude on this PATH".to_owned(),
             }
         )?;
         writeln!(f, "\npanes ({})", self.panes.len())?;
