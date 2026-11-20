@@ -39,15 +39,6 @@ pub fn session_saved(id: &str) -> bool {
         .unwrap_or(true)
 }
 
-/// Where the agent's memory is, for the agents file.
-pub fn memory_note(agent: &AgentRef) -> String {
-    match agent.memory {
-        Memory::Default => "Claude default (per working folder)".to_owned(),
-        Memory::Own => format!("own: `~/{MEMORY_ROOT}/{}`", agent.id),
-        Memory::None => "off".to_owned(),
-    }
-}
-
 /// The generated settings file of an agent.
 pub fn settings_path(agent_id: &str) -> Result<PathBuf> {
     Ok(paths::state_dir()?

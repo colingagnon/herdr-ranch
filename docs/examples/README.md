@@ -24,6 +24,7 @@ Each example runs with the plugin installed, so its herdr hooks are active: `ran
 | [14-repos](14-repos/ranch.toml) | Git repos, one checkout per workspace, from a source cache |
 | [15-env-files](15-env-files/ranch.toml) | A shared `.env` per repo, and a `.env.local` per workspace from a template |
 | [16-ports](16-ports/ranch.toml) | Stable ports per workspace from each repo's ranges |
+| [17-agents-md](17-agents-md/ranch.toml) | An `AGENTS.md` in each workspace folder, from one template (opt-in) |
 
 ## Errors
 

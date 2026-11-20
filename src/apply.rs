@@ -32,6 +32,13 @@ pub fn apply(client: &Client, plan: &Plan) -> Result<Diff> {
             std::fs::create_dir_all(&ws.cwd)
                 .with_context(|| format!("create {}", ws.cwd.display()))?;
         }
+        if let Some(text) = &ws.agents_md {
+            let outcome = crate::agents_md::write(&ws.cwd, text)
+                .with_context(|| format!("workspace {:?}", ws.label))?;
+            if let Some(note) = outcome.note() {
+                eprintln!("ranch: {note}");
+            }
+        }
         for checkout in &ws.checkouts {
             checkout
                 .ensure()
@@ -99,8 +106,6 @@ pub fn apply(client: &Client, plan: &Plan) -> Result<Diff> {
     }
     plan.ports.save()?;
     state.save(session)?;
-    let roster = crate::roster::write(plan)?;
-    eprintln!("ranch: wrote {}", roster.display());
 
     let focused = focused_before.or(first_new);
     if let Some(ws) = &focused {

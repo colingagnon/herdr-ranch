@@ -11,6 +11,7 @@
 #![warn(missing_docs, clippy::missing_docs_in_private_items)]
 
 pub mod agent;
+pub mod agents_md;
 pub mod apply;
 pub mod config;
 pub mod diff;
@@ -21,7 +22,6 @@ pub mod paths;
 pub mod plan;
 pub mod ports;
 pub mod repo;
-pub mod roster;
 pub mod run;
 pub mod shell;
 pub mod state;

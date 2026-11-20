@@ -15,7 +15,7 @@ stdout = ["kept    tab \"alpha\" / \"one\""]
 # The bigger file: only the new tab and workspace are created.
 [[step]]
 do = "apply"
-file = "ranch-v2.toml"
+config = "ranch-v2.toml"
 stdout = ["kept    tab \"alpha\" / \"one\"", "created tab \"alpha\" / \"two\"", "created workspace \"beta\""]
   [[step.workspaces]]
   label = "alpha"

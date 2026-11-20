@@ -16,7 +16,7 @@ ranch is a herdr plugin. One file, `ranch.toml`, declares a herdr session: works
 | `.ranch/env/<repo>/.env` | Shared env of a repo, linked into each checkout. Secrets live here. | The user |
 | `.ranch/env/<repo>/.env.local` | Template, rendered per workspace with tokens | The user |
 | `.ranch/checkouts/<repo>/` | ranch's source cache. Nobody works in it. | ranch only |
-| `.ranch/agents.md` | The agents file: every agent with its id, written at each `apply` | ranch only |
+| `<workspace>/AGENTS.md` | With `agents_md`: notes for agents, written at each `apply`, if its first line is ranch's marker | The template, not the file |
 | `~/.claude/agent-memory/<workspace>/<agent>/` | An agent's memory, with `memory = "own"` | The agent |
 
 The ranch file is found in this order: `--config <file>`, then `./ranch.toml`, then the plugin config folder. ranch names the file it uses on stderr.
@@ -44,7 +44,7 @@ Use `--session <name>` on `plan`, `apply`, `status` and `export` when you work o
 
 ## The file in short
 
-Top level: `[[repo]]` and `[[workspace]]`.
+Top level: `agents_md` (opt-in: `true` or a template path), `[[repo]]` and `[[workspace]]`.
 
 | Key | On | Meaning |
 |---|---|---|
@@ -64,10 +64,5 @@ Tokens in commands, env values and `.env.local` templates: `{port.<name>}`, `{wo
 - An agent's id is `<workspace id>/<agent>`, for example `web/reviewer`. Agents use the id to address each other. A tab label is not an agent name.
 - ranch starts each agent with `--name <id>`. With `memory = "own"` it also gives the agent its own memory folder, so agents in the same folder do not share one memory.
 - An agent resumes its own conversation when its workspace gets focus after a restart.
-- `.ranch/agents.md` lists every agent. Agents in the session read it when the user imports it from a file they already read, for example with this line in `CLAUDE.md` or `AGENTS.md` above the workspaces:
-
-  ```
-  @.ranch/agents.md
-  ```
-
-  Suggest this to the user. Do not add it yourself unless the user asks.
+- To find another agent, run `herdr agent list`. The agent id is in `terminal_title_stripped`; use that entry's `pane_id`. Claude Code agents can also message the session that has the id as its name.
+- With `agents_md` in `ranch.toml`, each workspace folder gets an `AGENTS.md` from a template. Change the template, not the file. Do not import files from outside the workspace folder in `CLAUDE.md` or `AGENTS.md`: Claude Code asks the user to approve such an import in each folder.

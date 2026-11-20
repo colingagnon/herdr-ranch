@@ -1,0 +1,19 @@
+# The same workspaces, with ranch's own template.
+
+agents_md = true
+
+[[workspace]]
+label = "alpha"
+cwd = "alpha"
+vars = { team = "web" }
+
+  [[workspace.tab]]
+  label = "main"
+
+[[workspace]]
+label = "beta"
+cwd = "beta"
+vars = { team = "data" }
+
+  [[workspace.tab]]
+  label = "main"

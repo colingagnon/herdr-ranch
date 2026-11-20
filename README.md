@@ -158,7 +158,15 @@ memory = "own"        # opt-in; the default leaves Claude's memory as it is; "no
 - The identity is `<workspace id>/<agent>`. The workspace id is its label, or `id = "..."` when the label is not a slug.
 - ranch starts Claude Code with `--settings <file> --name <identity>`. With `memory = "own"`, the settings file points `autoMemoryDirectory` at `~/.claude/agent-memory/<workspace>/<agent>`. ranch creates that folder and never deletes it.
 - Shared facts for all agents of a workspace belong in `AGENTS.md` or `CLAUDE.md`, not in memory.
-- `apply` writes `.ranch/agents.md`: every agent with its id and memory, and how to work in the setup. To let your agents read it, add `@.ranch/agents.md` to a `CLAUDE.md` or `AGENTS.md` above your workspaces. ranch never edits those files.
+
+### An AGENTS.md in each workspace (opt-in)
+
+```toml
+agents_md = true                    # ranch's template
+# agents_md = "AGENTS.template.md"  # or your own, with tokens
+```
+
+`apply` writes an `AGENTS.md` into each workspace folder. ranch's template tells agents how ids work, how to find and message another agent with the herdr CLI, and that the layout comes from `ranch.toml`. ranch replaces only files that it wrote (they start with a marker line), leaves your own `AGENTS.md` alone, and writes no new file in a folder inside a git repo. See [example 17](docs/examples/17-agents-md/ranch.toml).
 
 ### The `claude` wrapper
 

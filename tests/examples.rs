@@ -45,7 +45,7 @@
 //!
 //! The whole example folder (except `expect.toml`) is copied to the root,
 //! subfolders too, so an example can ship files such as `env/app/.env`.
-//! - In a `[[step]]`: `do = "apply"` runs `apply` again (optional `file`:
+//! - In a `[[step]]`: `do = "apply"` runs `apply` again (optional `config`:
 //!   passed as `--config`; optional `stdout` and `stdout_absent`), and `[[step.workspaces]]`
 //!   checks the full topology after the step (same keys as `[[workspace]]`).
 //!
@@ -407,7 +407,7 @@ fn run_example(dir: &Path) -> Result<(), String> {
             Some("apply") => {
                 let mut cmd = ctx.server.plugin_command(BIN, PLUGIN_ID);
                 cmd.arg("apply").current_dir(&root);
-                if let Some(f) = step.get("file").and_then(Value::as_str) {
+                if let Some(f) = step.get("config").and_then(Value::as_str) {
                     cmd.args(["--config", f]);
                 }
                 let out = cmd.output().unwrap();

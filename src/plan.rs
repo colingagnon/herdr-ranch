@@ -12,8 +12,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::agent::{self, AgentFiles, AgentRef};
+use crate::agents_md;
 use crate::config::{
-    self, AgentKind, Config, Direction, Memory, Node, Repo, RepoUse, Start, Workspace,
+    self, AgentKind, AgentsMd, Config, Direction, Memory, Node, Repo, RepoUse, Start, Workspace,
 };
 use crate::paths;
 use crate::ports::Registry;
@@ -53,6 +54,8 @@ pub struct PlannedWorkspace {
     pub checkouts: Vec<Checkout>,
     /// The workspace's token values.
     pub tokens: Tokens,
+    /// The `AGENTS.md` text for the folder, when `agents_md` is on.
+    pub agents_md: Option<String>,
     /// What the file declares at workspace level (for state and `export`).
     pub declared: WorkspaceDecl,
     /// The tabs, in file order.
@@ -153,6 +156,7 @@ pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
     let mut agent_ids = BTreeSet::new();
     let mut agent_files = AgentFiles::default();
     let mut workspaces = Vec::new();
+    let agents_template = agents_template(config, base, home.as_deref())?;
 
     for ws in &config.workspaces {
         let ctx = format!("workspace {:?}", ws.label);
@@ -220,6 +224,14 @@ pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
                 .render_env_local(&tokens)
                 .with_context(|| ctx.clone())?;
         }
+        let agents_md = agents_template
+            .as_ref()
+            .map(|(source, text)| -> Result<String> {
+                let body = tokens::render(text, &tokens)
+                    .with_context(|| format!("{ctx}: agents_md template {source}"))?;
+                Ok(agents_md::with_marker(source, &body))
+            })
+            .transpose()?;
         let repo_paths: BTreeMap<String, PathBuf> = checkouts
             .iter()
             .map(|c| (c.repo.clone(), c.path.clone()))
@@ -281,6 +293,7 @@ pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
             create_cwd,
             checkouts,
             tokens,
+            agents_md,
             declared: WorkspaceDecl {
                 id: ws.id.clone(),
                 repos: ws.repos.clone(),
@@ -359,7 +372,10 @@ fn checkouts(
             url: repo::resolve_url(&repo.url, base),
             git_ref: repo.git_ref.clone(),
             path,
-            cache: base.join(repo::RANCH_DIR).join(repo::CHECKOUTS_DIR).join(name),
+            cache: base
+                .join(repo::RANCH_DIR)
+                .join(repo::CHECKOUTS_DIR)
+                .join(name),
             env_dir: base.join(repo::RANCH_DIR).join(repo::ENV_DIR).join(name),
         });
     }
@@ -385,6 +401,27 @@ fn absolute(parent: &Path, path: &str, home: Option<&Path>, ctx: &str) -> Result
         parent.join(path)
     };
     Ok(canonical_prefix(&normalize(&joined)))
+}
+
+/// The `agents_md` template: its name for the marker line, and its text.
+fn agents_template(
+    config: &Config,
+    base: &Path,
+    home: Option<&Path>,
+) -> Result<Option<(String, String)>> {
+    Ok(match &config.agents_md {
+        None | Some(AgentsMd::Builtin(false)) => None,
+        Some(AgentsMd::Builtin(true)) => Some((
+            "ranch's built-in template".to_owned(),
+            agents_md::DEFAULT_TEMPLATE.to_owned(),
+        )),
+        Some(AgentsMd::Template(path)) => {
+            let file = absolute(base, path, home, "agents_md")?;
+            let text = std::fs::read_to_string(&file)
+                .with_context(|| format!("agents_md: read template {}", file.display()))?;
+            Some((format!("`{path}`"), text))
+        }
+    })
 }
 
 /// Remove `.` and `..` components without touching the disk.

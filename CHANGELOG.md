@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Agent identity (`<workspace>/<agent>`) and per-agent memory for Claude Code (`kind = "claude"`, `memory = "default" | "own" | "none"`; the default leaves Claude's memory as it is).
 - The `claude` wrapper: identity for hand-typed starts, quarantine for panes without an agent in workspaces with `memory = "own"`. Ranch panes get it, and `ranch` itself, on PATH from their start line, with no install.
 - Resume only a Claude conversation that was saved; an unused one starts a new conversation.
-- The agents file: `apply` writes `.ranch/agents.md` with every agent's id, workspace, tab and memory, for agents that import it.
+- `agents_md` (opt-in): `apply` writes an `AGENTS.md` into each workspace folder from ranch's template or your own. It replaces only its own files and writes no new file inside a git repo.
 - `docs/agents.md`: a guide for coding agents that manage a setup with ranch.
 - `ranch plan`: what `apply` would do, with `--exit-code` (2 when changes are pending) and `--json`.
 - `ranch status`: hooks, herdr setting, pane states, agent memory, orphans, quarantine, wrapper, problems; `--json`.

@@ -24,6 +24,20 @@ pub struct Config {
     /// Git repos that workspaces can use.
     #[serde(rename = "repo", default)]
     pub repos: Vec<Repo>,
+    /// An `AGENTS.md` for each workspace folder. Off when absent.
+    #[serde(default)]
+    pub agents_md: Option<AgentsMd>,
+}
+
+/// The `agents_md` key: `true` for ranch's template, or a template path
+/// (relative to the ranch file, or `~/...`). `false` is the same as absent.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum AgentsMd {
+    /// `true` or `false`.
+    Builtin(bool),
+    /// The path of a template file.
+    Template(String),
 }
 
 /// A git repo, defined once for any workspace to use.
