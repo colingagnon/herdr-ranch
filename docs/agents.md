@@ -44,7 +44,7 @@ Use `--session <name>` on `plan`, `apply`, `status` and `export` when you work o
 
 ## The file in short
 
-Top level: `agents_md` (opt-in: `true` or a template path), `[[repo]]` and `[[workspace]]`.
+Top level: `agents_md` (opt-in: `true` or a template path), `[program.<name>]` presets, `[[repo]]` and `[[workspace]]`.
 
 | Key | On | Meaning |
 |---|---|---|
@@ -55,6 +55,7 @@ Top level: `agents_md` (opt-in: `true` or a template path), `[[repo]]` and `[[wo
 | `label`, `cwd`, `repo`, `env` | tab, pane | Tab or pane label; folder, or the folder of a repo checkout |
 | `command`, `resume`, `start` | tab, pane | argv of the program; argv to resume an agent (`{session_id}`); `focus` (default) or `eager` |
 | `split`, `ratio`, `panes` | tab, split | `right` or `down`, size of the first child, child nodes |
+| `program` | tab, pane | A preset name: the preset's `command`, `resume`, `start`, `env`, `kind`, `memory`; the tab's own keys win |
 | `agent`, `kind`, `memory` | tab, pane | Agent slug, `claude`, and `default` (Claude's own, the default), `own` or `none` |
 
 Tokens in commands, env values and `.env.local` templates: `{port.<name>}`, `{workspace.id}`, `{workspace.label}`, `{workspace.cwd}`, `{repo.<name>.path}`, `{var.<name>}`.

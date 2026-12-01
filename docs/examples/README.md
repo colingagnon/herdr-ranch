@@ -25,6 +25,7 @@ Each example runs with the plugin installed, so its herdr hooks are active: `ran
 | [15-env-files](15-env-files/ranch.toml) | A shared `.env` per repo, and a `.env.local` per workspace from a template |
 | [16-ports](16-ports/ranch.toml) | Stable ports per workspace from each repo's ranges |
 | [17-agents-md](17-agents-md/ranch.toml) | An `AGENTS.md` in each workspace folder, from one template (opt-in) |
+| [18-program-presets](18-program-presets/ranch.toml) | Program presets: `command`, `resume`, `env` and agent keys declared once, used by name |
 
 ## Errors
 
@@ -46,6 +47,8 @@ The config is checked in full before herdr changes. A bad config changes nothing
 | [e12-duplicate-port-name](e12-duplicate-port-name/ranch.toml) | Two repos with one port name |
 | [e13-unknown-token](e13-unknown-token/ranch.toml) | A typo in a token |
 | [e14-repo-and-cwd](e14-repo-and-cwd/ranch.toml) | `repo` and `cwd` on one tab |
+| [e15-unknown-program](e15-unknown-program/ranch.toml) | A `program` that is not declared |
+| [e16-agent-in-program](e16-agent-in-program/ranch.toml) | An `agent` in a program preset |
 
 ## Add an example
 

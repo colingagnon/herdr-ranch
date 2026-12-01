@@ -27,6 +27,32 @@ pub struct Config {
     /// An `AGENTS.md` for each workspace folder. Off when absent.
     #[serde(default)]
     pub agents_md: Option<AgentsMd>,
+    /// Program presets by name, for `program = "<name>"` on a tab or pane.
+    #[serde(rename = "program", default)]
+    pub programs: BTreeMap<String, Preset>,
+}
+
+/// A program preset: how a program runs, declared once and used by name.
+///
+/// It holds no `agent`, `label`, `cwd` or `repo`: a preset says how a
+/// program runs, the tab or pane says who and where. A key on the tab or
+/// pane wins over the preset's key; `env` merges key by key.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Preset {
+    /// See [`Node::env`].
+    #[serde(default)]
+    pub env: BTreeMap<String, String>,
+    /// See [`Node::command`].
+    pub command: Option<Vec<String>>,
+    /// See [`Node::start`].
+    pub start: Option<Start>,
+    /// See [`Node::resume`].
+    pub resume: Option<Vec<String>>,
+    /// See [`Node::kind`]. Used only by a pane that declares an `agent`.
+    pub kind: Option<AgentKind>,
+    /// See [`Node::memory`]. Used only by a pane that declares an `agent`.
+    pub memory: Option<Memory>,
 }
 
 /// The `agents_md` key: `true` for ranch's template, or a template path
@@ -136,6 +162,8 @@ pub struct Tab {
     /// Env for the programs in this tab.
     #[serde(default)]
     pub env: BTreeMap<String, String>,
+    /// See [`Node::program`].
+    pub program: Option<String>,
     /// See [`Node::command`].
     pub command: Option<Vec<String>>,
     /// See [`Node::start`].
@@ -165,6 +193,7 @@ impl Tab {
             cwd: self.cwd.clone(),
             repo: self.repo.clone(),
             env: self.env.clone(),
+            program: self.program.clone(),
             command: self.command.clone(),
             start: self.start,
             resume: self.resume.clone(),
@@ -191,6 +220,8 @@ pub struct Node {
     /// Env for the program. A split's env reaches its children.
     #[serde(default)]
     pub env: BTreeMap<String, String>,
+    /// Name of a program preset (`[program.<name>]`) for this pane.
+    pub program: Option<String>,
     /// argv of the pane's program. Not run through a shell.
     pub command: Option<Vec<String>>,
     /// When `command` starts. Default: [`Start::Focus`].

@@ -1,0 +1,55 @@
+# Program presets: declare how a program runs once, and use it by name.
+#
+# A `[program.<name>]` table holds the keys that say how a program runs:
+# `command`, `resume`, `start`, `env`, and the agent keys `kind` and
+# `memory`. A tab or pane uses it with `program = "<name>"`.
+#
+# - A key on the tab or pane wins over the preset's key. `env` merges key by
+#   key: the workspace's env, then the preset's, then the tab's own.
+# - `kind` and `memory` apply only to a tab or pane with an `agent`.
+# - A preset has no `agent`, `label`, `cwd` or `repo`: the tab says who and
+#   where, the preset says how.
+#
+# ranch does not know what the flags mean. Here, the presets tell remote
+# agents from backend agents: move an agent with one word, or change every
+# remote agent in one line.
+
+[program.claude-remote]
+kind = "claude"
+memory = "own"
+command = ["claude", "--remote-control"]
+resume = ["claude", "--remote-control", "--resume", "{session_id}"]
+
+[program.claude-backend]
+kind = "claude"
+memory = "own"
+command = ["claude"]
+resume = ["claude", "--resume", "{session_id}"]
+
+[program.server]
+command = ["sleep", "600"]
+env = { MODE = "dev", PORT = "3000" }
+
+[[workspace]]
+label = "team"
+cwd = "."
+env = { TEAM = "web", MODE = "workspace" }
+
+  [[workspace.tab]]
+  label = "Maintainer"
+  agent = "maintainer"
+  program = "claude-remote"
+
+  # The tab's own `memory` wins over the preset's.
+  [[workspace.tab]]
+  label = "Worker"
+  agent = "worker"
+  program = "claude-backend"
+  memory = "none"
+
+  # The preset's MODE wins over the workspace's; the tab's PORT wins over
+  # the preset's.
+  [[workspace.tab]]
+  label = "Server"
+  program = "server"
+  env = { PORT = "4000" }

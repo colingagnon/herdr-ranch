@@ -159,6 +159,29 @@ memory = "own"        # opt-in; the default leaves Claude's memory as it is; "no
 - ranch starts Claude Code with `--settings <file> --name <identity>`. With `memory = "own"`, the settings file points `autoMemoryDirectory` at `~/.claude/agent-memory/<workspace>/<agent>`. ranch creates that folder and never deletes it.
 - Shared facts for all agents of a workspace belong in `AGENTS.md` or `CLAUDE.md`, not in memory.
 
+### Program presets
+
+Agent tabs often repeat the same `command`, `resume`, `kind` and `memory`. Declare them once and use them by name:
+
+```toml
+[program.claude-remote]
+kind = "claude"
+memory = "own"
+command = ["claude", "--remote-control"]
+resume = ["claude", "--remote-control", "--resume", "{session_id}"]
+
+[[workspace]]
+label = "web"
+cwd = "~/work/web"
+
+  [[workspace.tab]]
+  label = "Reviewer"
+  agent = "reviewer"
+  program = "claude-remote"
+```
+
+A key on the tab wins over the preset's key, and `env` merges. A preset holds no `agent`, `label`, `cwd` or `repo`. ranch does not read the flags, so a preset works the same for any program or agent CLI. See [example 18](docs/examples/18-program-presets/ranch.toml).
+
 ### An AGENTS.md in each workspace (opt-in)
 
 ```toml

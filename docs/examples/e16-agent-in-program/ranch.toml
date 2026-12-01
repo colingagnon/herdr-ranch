@@ -1,0 +1,14 @@
+# A preset says how a program runs, not who runs it. `agent` belongs on the
+# tab or pane, because an agent id must be unique.
+
+[program.claude]
+command = ["claude"]
+agent = "maintainer"
+
+[[workspace]]
+label = "alpha"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "main"
+  program = "claude"

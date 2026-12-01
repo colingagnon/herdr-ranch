@@ -14,7 +14,8 @@ use serde_json::{Value, json};
 use crate::agent::{self, AgentFiles, AgentRef};
 use crate::agents_md;
 use crate::config::{
-    self, AgentKind, AgentsMd, Config, Direction, Memory, Node, Repo, RepoUse, Start, Workspace,
+    self, AgentKind, AgentsMd, Config, Direction, Memory, Node, Preset, Repo, RepoUse, Start,
+    Workspace,
 };
 use crate::paths;
 use crate::ports::Registry;
@@ -157,6 +158,12 @@ pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
     let mut agent_files = AgentFiles::default();
     let mut workspaces = Vec::new();
     let agents_template = agents_template(config, base, home.as_deref())?;
+    for name in config.programs.keys() {
+        ensure!(
+            is_slug(name),
+            "program {name:?}: the name is not a slug ([a-z][a-z0-9-]*, at most 32)"
+        );
+    }
 
     for ws in &config.workspaces {
         let ctx = format!("workspace {:?}", ws.label);
@@ -251,7 +258,7 @@ pub fn plan(config: &Config, base: &Path) -> Result<Plan> {
                 "{ctx}: label is used twice in this workspace"
             );
             // The workspace env reaches every tab; the tab's own keys win.
-            let mut root = tab.root();
+            let mut root = expand(&tab.root(), &config.programs, &ctx)?;
             let mut env = ws.env.clone();
             env.append(&mut root.env);
             root.env = env;
@@ -523,6 +530,39 @@ fn node(
     Ok(chain(direction, n.ratio, children))
 }
 
+/// Expand `program = "<name>"` in `n` and in its panes. The preset fills
+/// the keys that the node does not set; `env` merges, the node's keys win.
+/// The preset's `kind` and `memory` apply only to a node with an `agent`.
+fn expand(n: &Node, programs: &BTreeMap<String, Preset>, ctx: &str) -> Result<Node> {
+    let mut out = n.clone();
+    out.panes = n
+        .panes
+        .iter()
+        .map(|child| expand(child, programs, ctx))
+        .collect::<Result<_>>()?;
+    let Some(name) = out.program.take() else {
+        return Ok(out);
+    };
+    ensure!(
+        n.split.is_none(),
+        "{ctx}: a split has no `program`; put it on its panes"
+    );
+    let preset = programs
+        .get(&name)
+        .with_context(|| format!("{ctx}: program {name:?} is not declared ([program.{name}])"))?;
+    let mut env = preset.env.clone();
+    env.append(&mut out.env);
+    out.env = env;
+    out.command = out.command.or_else(|| preset.command.clone());
+    out.start = out.start.or(preset.start);
+    out.resume = out.resume.or_else(|| preset.resume.clone());
+    if out.agent.is_some() {
+        out.kind = out.kind.or(preset.kind);
+        out.memory = out.memory.or(preset.memory);
+    }
+    Ok(out)
+}
+
 /// A pane node: its layout request, and its program into `leaves`.
 fn pane(n: &Node, cwd: &Path, nctx: &NodeCtx, ctx: &str, leaves: &mut Vec<Leaf>) -> Result<Value> {
     ensure!(
@@ -611,6 +651,73 @@ fn chain(direction: Direction, ratio: Option<f64>, mut nodes: Vec<Value>) -> Val
 mod tests {
     use super::{Direction, chain, is_slug};
     use serde_json::json;
+
+    /// One preset, `p`, with every key set.
+    fn presets() -> std::collections::BTreeMap<String, super::Preset> {
+        let preset: super::Preset = toml::from_str(
+            r#"
+            command = ["claude"]
+            resume = ["claude", "--resume", "{session_id}"]
+            start = "eager"
+            kind = "claude"
+            memory = "own"
+            env = { A = "preset", B = "preset" }
+            "#,
+        )
+        .unwrap();
+        [("p".to_owned(), preset)].into()
+    }
+
+    /// A node from TOML.
+    fn node(text: &str) -> super::Node {
+        toml::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn program_fills_what_the_node_does_not_set() {
+        let n = node(
+            r#"program = "p"
+agent = "a"
+memory = "none"
+command = ["own"]
+env = { B = "node" }"#,
+        );
+        let out = super::expand(&n, &presets(), "test").unwrap();
+        assert_eq!(out.program, None);
+        assert_eq!(out.command, Some(vec!["own".to_owned()]));
+        assert_eq!(out.resume.unwrap()[0], "claude");
+        assert_eq!(out.start, Some(super::Start::Eager));
+        assert_eq!(out.kind, Some(super::AgentKind::Claude));
+        assert_eq!(out.memory, Some(super::Memory::None));
+        assert_eq!(out.env["A"], "preset");
+        assert_eq!(out.env["B"], "node");
+    }
+
+    #[test]
+    fn program_agent_keys_need_an_agent() {
+        let out = super::expand(&node(r#"program = "p""#), &presets(), "test").unwrap();
+        assert_eq!(out.kind, None);
+        assert_eq!(out.memory, None);
+        assert!(out.command.is_some());
+    }
+
+    #[test]
+    fn program_reaches_panes_of_a_split_but_not_the_split() {
+        let split = node(
+            r#"split = "right"
+panes = [{ program = "p" }, {}]"#,
+        );
+        let out = super::expand(&split, &presets(), "test").unwrap();
+        assert!(out.panes[0].command.is_some());
+        assert!(out.panes[1].command.is_none());
+        let bad = node(
+            r#"split = "right"
+program = "p"
+panes = [{}, {}]"#,
+        );
+        let err = super::expand(&bad, &presets(), "test").unwrap_err();
+        assert!(err.to_string().contains("a split has no `program`"));
+    }
 
     #[test]
     fn paths_lose_dots_and_resolve_existing_parts() {

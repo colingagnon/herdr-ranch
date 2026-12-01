@@ -96,6 +96,7 @@ A tab is a node with a `label`. A node is a pane or a split.
 | `agent` | tab, pane | Agent slug. Needs `command`. |
 | `kind` | tab, pane | Agent kind for the adapter. v1: `claude`. Needs `agent`. |
 | `memory` | tab, pane | `default` (Claude's own per-folder memory; ranch changes nothing), `own` or `none`. Needs `agent`. |
+| `program` | tab, pane | Name of a program preset (§5.5). Not on a split. |
 
 herdr splits are binary. A split of n panes becomes a chain: `right(a, right(b, c))`. **Tested** (example 05).
 
@@ -132,6 +133,26 @@ The whole file is checked before the first change to herdr. Any error stops `app
 - `start`, `resume` or `agent` without `command`; `kind` or `memory` without `agent`;
 - an agent slug that is not `[a-z][a-z0-9-]*` (max 32); a workspace with agents whose id is not a slug;
 - a duplicate agent id; an unknown `kind`; an unknown key.
+- a `program` that is not declared, or on a split; a preset name that is not a slug; a key in a preset other than those in §5.5. **Tested** (examples e15, e16).
+
+### 5.5 Program presets
+
+A `[program.<name>]` table declares how a program runs, once. A tab or pane uses it with `program = "<name>"`. **Tested** (example 18, unit tests).
+
+```toml
+[program.claude-remote]
+kind = "claude"
+memory = "own"
+command = ["claude", "--remote-control"]
+resume = ["claude", "--remote-control", "--resume", "{session_id}"]
+```
+
+- A preset holds only `command`, `resume`, `start`, `env`, `kind` and `memory`. `agent`, `label`, `cwd`, `repo` and the split keys stay on the tab or pane: the preset says how, the tab says who and where. An agent id must be unique, so a preset never holds one.
+- A key on the tab or pane wins over the preset's key. `env` merges key by key, in this order: the workspace's (and any split's), the preset's, the node's own.
+- `kind` and `memory` apply only to a node with an `agent`, so one preset serves agent panes and plain panes.
+- A preset cannot use another preset.
+- `plan` expands presets before all other checks. State, hooks and `ranch run` see only the expanded program, and `ranch export` writes the expanded keys.
+- ranch gives no meaning to the argv. A provider-specific feature, for example Claude Code's `--remote-control`, goes in a preset, not in ranch's schema.
 
 ## 6. Identity
 

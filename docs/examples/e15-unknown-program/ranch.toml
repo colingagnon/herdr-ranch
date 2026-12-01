@@ -1,0 +1,12 @@
+# A `program` that no `[program.<name>]` table declares.
+
+[program.claude]
+command = ["claude"]
+
+[[workspace]]
+label = "alpha"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "main"
+  program = "claud"
