@@ -189,7 +189,7 @@ agents_md = true                    # ranch's template
 # agents_md = "AGENTS.template.md"  # or your own, with tokens
 ```
 
-`apply` writes an `AGENTS.md` into each workspace folder. ranch's template tells agents how ids work, how to find and message another agent with the herdr CLI, and that the layout comes from `ranch.toml`. ranch replaces only files that it wrote (they start with a marker line), leaves your own `AGENTS.md` alone, and writes no new file in a folder inside a git repo. See [example 17](docs/examples/17-agents-md/ranch.toml).
+`apply` writes an `AGENTS.md` into each workspace folder. ranch's template tells agents how ids work, how to find and message another agent with the herdr CLI, and that the layout comes from `ranch.toml`. ranch replaces only files that it wrote (they start with a marker line), leaves your own `AGENTS.md` alone, and writes no new file in a folder inside a git repo. Claude Code skips `AGENTS.md` when it finds a `CLAUDE.md` in that folder or a parent folder, so do not keep a `CLAUDE.md` above your workspaces. See [example 17](docs/examples/17-agents-md/ranch.toml).
 
 ### The `claude` wrapper
 

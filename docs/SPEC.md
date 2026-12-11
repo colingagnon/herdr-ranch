@@ -282,6 +282,7 @@ Facts that all agents in a workspace need belong in curated files (`AGENTS.md`, 
 - Top-level key `agents_md`: `true` uses ranch's template, a string is the path of the user's template (relative to the ranch file, or `~/...`). Absent or `false`: ranch writes nothing.
 - `apply` renders the template with the workspace's tokens and writes `<workspace cwd>/AGENTS.md`. A bad token fails `check`. The file is in the agent's own folder, so no agent needs an import from outside it.
 - The first line marks the file as ranch's. ranch replaces a file with this line, so a template change reaches every workspace. ranch never changes a file without it. ranch writes no new file in a folder inside a git work tree, because it would show as untracked there. **Tested** (example 17, unit tests).
+- Claude Code (2.1.329) loads `AGENTS.md` only when it finds no `CLAUDE.md` for the project, and a `CLAUDE.md` in a parent folder counts. One `CLAUDE.md` above the workspaces makes the file a no-op for Claude agents in all of them (tested by hand, not in the suite). Put shared rules in the template instead.
 - ranch's template has no list of agents. It explains the id pattern, how to find an agent with `herdr agent list` (the id is the pane's terminal title), and how to message it.
 - [docs/agents.md](agents.md) is the guide for an agent that manages a setup with ranch.
 
