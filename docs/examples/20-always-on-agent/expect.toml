@@ -1,0 +1,26 @@
+setup.stubs = ["claude"]
+setup.herdr_config = """
+[session]
+resume_agents_on_restore = false
+"""
+# "desk" has focus. Only the always-on agent of "team" starts.
+log = ["claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer --remote-control"]
+
+[[workspace]]
+label = "desk"
+  [[workspace.tab]]
+  label = "shell"
+[[workspace]]
+label = "team"
+  [[workspace.tab]]
+  label = "Maintainer"
+  [[workspace.tab]]
+  label = "Builder"
+
+# Restart, and touch nothing: the agent resumes.
+[[step]]
+do = "restart"
+log = [
+  "claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer --remote-control",
+  "claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer --remote-control --resume stub-session",
+]

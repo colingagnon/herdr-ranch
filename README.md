@@ -97,7 +97,7 @@ ranch looks for the file in this order: `--config <path>`, `./ranch.toml`, then 
 ## How programs start
 
 - `start = "focus"` (the default): the pane is a plain shell until its workspace gets focus. Then ranch starts the program in it.
-- `start = "eager"`: the program starts at once, and again after each server start.
+- `start = "eager"`: the program starts at once, and again after each server start. Use it for agents that you reach remotely: they are up before anyone opens their tab. See [example 20](docs/examples/20-always-on-agent/ranch.toml).
 - The workspace that has focus starts at once, after `apply` and after a server start.
 - Each program starts at most once per server run. If you stop it, it stays stopped until the next server start, or until you type `ranch run` in its pane.
 - To change a program that runs: edit the file, run `ranch apply`, exit the program, and type `ranch run` in its pane. An agent then starts a new conversation. [Example 19](docs/examples/19-change-a-program/ranch.toml) shows how to resume the old one. After a herdr restart, all of this happens without you.

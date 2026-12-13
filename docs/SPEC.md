@@ -228,7 +228,7 @@ Decided 2026-11-16. ranch runs no process of its own. herdr runs two short ranch
 ### 8.2 Rules
 
 - `start = "focus"`: the pane is a plain shell until its workspace gets focus. Then a hook starts the program. One workspace focus starts the dormant panes of **all tabs** in that workspace. **Tested** (example 09).
-- `start = "eager"`: the program starts at once (at `apply`), and again after each cold restart. **Tested** (example 07).
+- `start = "eager"`: the program starts at once (at `apply`), and again after each cold restart, with no focus. An eager agent resumes its conversation. **Tested** (examples 07, 20).
 - Every program starts the same way, through `ranch run` in the pane's shell. `layout.apply` only creates the shell.
 - The workspace that has focus starts at once: after `apply`, and at server start (`ranch boot`). **Tested** (examples 09, 10).
 - Each pane starts at most once per server run (claims). If the operator stops a program, it does not start again until the next server start (decided 2026-11-16). A pane whose foreground process is not its shell is busy and is skipped. **Tested** (example 09).
