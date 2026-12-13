@@ -97,6 +97,39 @@ fn plan_reports_pending_changes_and_exit_code() {
     );
 }
 
+/// A pane that the user closes leaves no record after the next apply.
+#[test]
+fn closed_panes_are_forgotten() {
+    let server = TestServer::start().unwrap();
+    let dir = project(TWO_WORKSPACES, &[]);
+    ok(&ranch(&server, dir.path(), &["apply"]));
+    let beta = server
+        .topology()
+        .unwrap()
+        .workspace("beta")
+        .unwrap()
+        .clone();
+    server
+        .rpc("workspace.close", json!({"workspace_id": beta.id}))
+        .unwrap();
+
+    // "beta" is not in the file any more, so nothing else is pending.
+    let alpha = TWO_WORKSPACES
+        .split("[[workspace]]\nlabel = \"beta\"")
+        .next();
+    std::fs::write(dir.path().join("ranch.toml"), alpha.unwrap()).unwrap();
+    let plan = ranch(&server, dir.path(), &["plan", "--exit-code"]);
+    assert_eq!(plan.status.code(), Some(2));
+    let pane = &beta.tabs[0].panes[0].id;
+    let line = format!("pane {pane} of \"beta\" / \"server\" (closed in herdr)");
+    assert!(stdout(&plan).contains(&line), "{}", stdout(&plan));
+
+    let applied = ok(&ranch(&server, dir.path(), &["apply"]));
+    assert!(applied.contains(&format!("forgot  {line}")), "{applied}");
+    let again = ranch(&server, dir.path(), &["plan", "--exit-code"]);
+    assert_eq!(again.status.code(), Some(0), "{}", stdout(&again));
+}
+
 #[test]
 fn status_reports_panes_and_problems() {
     let server = TestServer::start().unwrap();

@@ -200,10 +200,11 @@ Decided 2026-11-16. **Tested** (example 13).
   - To use the new program at once: exit the program, then type `ranch run` in its pane.
   - herdr drops the agent session when the agent exits, so `ranch run` then starts a new conversation. To resume the old one, first give herdr its session id again, in that pane: `herdr pane report-agent-session $HERDR_PANE_ID --source herdr:claude --agent claude --agent-session-id <id>`. **Tested** (example 19, fact `agent_exit_drops_the_session_ref`).
   - Not updated: the cwd, the split layout, and the env of the shell under the program.
+- A pane in ranch state that herdr no longer has is a `forget`: `apply` removes its record. herdr does not use a closed pane id again. Agent memory is not touched. **Tested** (`closed_panes_are_forgotten`).
 - Items on the server that are not in the file are reported as `extra` and left as they are.
 - Running `apply` twice changes nothing the second time.
 - No consent prompt for these changes, until a real case shows a need.
-- stdout lists each item: `created …`, `kept …`, `updated …`, `differs … (<reason>; left as is)`, `extra … (not in the file; left as is)`.
+- stdout lists each item: `created …`, `kept …`, `updated …`, `forgot …`, `differs … (<reason>; left as is)`, `extra … (not in the file; left as is)`.
 
 ## 8. Starting programs
 

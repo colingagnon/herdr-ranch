@@ -4,7 +4,7 @@ use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
 use crate::config::Start;
-use crate::diff::{self, Diff};
+use crate::diff::{self, Change, Diff};
 use crate::herdr::{self, Client};
 use crate::hooks;
 use crate::plan::Plan;
@@ -15,7 +15,8 @@ use crate::state::{ManagedPane, ManagedWorkspace, State};
 /// Creates what is missing, keeps what exists, and never closes or moves
 /// anything. A changed program of an existing tab goes into ranch state: it
 /// runs at the pane's next start, and a running process is not touched.
-/// Running it twice changes nothing the second time.
+/// The records of closed panes are removed. Running it twice changes nothing
+/// the second time.
 ///
 /// After apply, the workspace that had focus keeps it (on an empty server:
 /// the first new workspace). `eager` programs and the focused workspace's
@@ -118,6 +119,11 @@ pub fn apply(client: &Client, plan: &Plan) -> Result<Diff> {
                 declared: ws.declared.clone(),
             },
         );
+    }
+    for change in &diff.changes {
+        if let Change::ForgetPane { pane, .. } = change {
+            state.panes.remove(pane);
+        }
     }
     for repo in &plan.repos {
         state.repos.insert(repo.name.clone(), repo.clone());

@@ -75,6 +75,16 @@ pub enum Change {
         /// Tab label.
         tab: String,
     },
+    /// A pane in ranch state that is not on the server any more. `apply`
+    /// removes its record.
+    ForgetPane {
+        /// Workspace label, from state.
+        workspace: String,
+        /// Tab label, from state.
+        tab: String,
+        /// herdr pane id.
+        pane: String,
+    },
     /// A checkout that `apply` clones.
     CloneRepo {
         /// Workspace label.
@@ -110,6 +120,7 @@ impl Change {
             Change::CreateWorkspace { .. }
                 | Change::CreateTab { .. }
                 | Change::UpdateTab { .. }
+                | Change::ForgetPane { .. }
                 | Change::CloneRepo { .. }
                 | Change::AllocatePort { .. }
         )
@@ -117,10 +128,19 @@ impl Change {
 
     /// One report line. `done`: past tense, for `apply`.
     pub fn line(&self, done: bool) -> String {
-        let (create, keep, update, clone, allocate) = if done {
-            ("created", "kept   ", "updated", "cloned ", "allocated")
+        let (create, keep, update, forget, clone, allocate) = if done {
+            (
+                "created",
+                "kept   ",
+                "updated",
+                "forgot ",
+                "cloned ",
+                "allocated",
+            )
         } else {
-            ("create ", "keep   ", "update ", "clone  ", "allocate")
+            (
+                "create ", "keep   ", "update ", "forget ", "clone  ", "allocate",
+            )
         };
         match self {
             Change::CreateWorkspace { workspace } => format!("{create} workspace {workspace:?}"),
@@ -145,6 +165,11 @@ impl Change {
             Change::ExtraTab { workspace, tab } => {
                 format!("extra   tab {workspace:?} / {tab:?} (not in the file; left as is)")
             }
+            Change::ForgetPane {
+                workspace,
+                tab,
+                pane,
+            } => format!("{forget} pane {pane} of {workspace:?} / {tab:?} (closed in herdr)"),
             Change::CloneRepo {
                 workspace,
                 repo,
@@ -325,6 +350,14 @@ pub fn diff(client: &Client, plan: &Plan) -> Result<Diff> {
         }
         diff.live.push(matched);
     }
+    let panes = live_panes(client)?;
+    for (id, pane) in state.panes.iter().filter(|(id, _)| !panes.contains(*id)) {
+        diff.changes.push(Change::ForgetPane {
+            workspace: pane.workspace.clone(),
+            tab: pane.tab.clone(),
+            pane: id.clone(),
+        });
+    }
     for (key, port) in &plan.new_ports {
         diff.changes.push(Change::AllocatePort {
             key: key.clone(),
@@ -332,6 +365,17 @@ pub fn diff(client: &Client, plan: &Plan) -> Result<Diff> {
         });
     }
     Ok(diff)
+}
+
+/// The ids of every live pane.
+fn live_panes(client: &Client) -> Result<BTreeSet<String>> {
+    let list = client.call("pane.list", json!({}))?;
+    list["panes"]
+        .as_array()
+        .context("pane.list: no list")?
+        .iter()
+        .map(|p| herdr::field(&p["pane_id"], "pane_id"))
+        .collect()
 }
 
 /// `(label, workspace_id)` of every live workspace, in sidebar order.
