@@ -36,18 +36,12 @@ const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 /// Leave room under the 108-byte `sun_path` limit.
 const MAX_SOCKET_PATH: usize = 100;
 
-/// Variables that point a herdr client at a session. Remove them all.
-const SCRUB_VARS: &[&str] = &[
-    "HERDR_ENV",
-    "HERDR_SESSION",
-    "HERDR_SOCKET_PATH",
-    "HERDR_BIN_PATH",
-    "HERDR_WORKSPACE_ID",
-    "HERDR_TAB_ID",
-    "HERDR_PANE_ID",
-    "HERDR_CONFIG_PATH",
-    "TERM_PROGRAM",
-];
+/// Whether a variable comes from the herdr session that runs the tests. A
+/// new herdr variable must not reach the server under test: for example,
+/// `HERDR_STARTUP_CWD` makes a server open a workspace at start.
+fn is_host_var(name: &OsStr) -> bool {
+    name == "TERM_PROGRAM" || name.to_string_lossy().starts_with("HERDR_")
+}
 
 /// A throwaway herdr server with its own HOME. Stopped and removed on drop.
 pub struct TestServer {
@@ -300,8 +294,8 @@ impl TestServer {
     /// Isolate a command: remove inherited `HERDR_*` variables, set HOME, and
     /// put the stub folders first on PATH.
     fn scrub(&self, cmd: &mut Command) {
-        for var in SCRUB_VARS {
-            cmd.env_remove(var);
+        for (name, _) in std::env::vars_os().filter(|(name, _)| is_host_var(name)) {
+            cmd.env_remove(name);
         }
         let path = std::env::var_os("PATH").unwrap_or_default();
         let first = self
