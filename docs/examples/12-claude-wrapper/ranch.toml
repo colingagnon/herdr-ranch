@@ -13,6 +13,9 @@
 #   sends memory to a
 #   quarantine folder (~/.claude/agent-memory/_quarantine) and prints a
 #   warning, so it never writes into a shared store.
+# - When an agent runs `claude` from its own shell (for example `claude -p`):
+#   runs the real `claude` unchanged. It is not the agent, so it gets neither
+#   the agent's name nor its memory.
 # - Anywhere else (outside herdr, or a workspace that is not in the ranch
 #   file): runs the real `claude` unchanged.
 

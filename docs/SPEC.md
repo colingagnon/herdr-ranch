@@ -270,6 +270,7 @@ For a `claude` that someone types by hand in a pane, for example after a cold re
 
 - The ranch binary acts as the wrapper when it runs under the name `claude`. Each start line puts `<state>/bin` (links `ranch` and `claude` to the ranch binary) first on the pane shell's PATH (`set -gx` for fish), so ranch panes need no install. `ranch run` looks up the declared program outside that folder, so it runs as declared, and the program keeps the full PATH. For other panes the operator can link it into a folder before the real `claude` on PATH. It finds the real `claude` later on PATH, or at `RANCH_REAL_CLAUDE`.
 - Outside herdr (`HERDR_ENV` not set), it runs the real `claude` unchanged.
+- A nested `claude`, which an agent runs from its own shell, runs unchanged (decided 2026-12-13). It inherits the agent's env, but it must not get the agent's name or memory. The sign is `CLAUDECODE`, which Claude Code sets for its commands. **Tested** (example 12). Limit: a herdr server that a Claude Code process starts passes `CLAUDECODE` to all its panes, so there a hand-typed `claude` gets no identity; programs that ranch starts are not affected.
 - With an identity (§6), it adds `--settings` and `--name` unless the caller passed them. ranch's own starts already have them, so the wrapper adds nothing to those. **Tested** (example 12).
 - It must never block a start. On any error, it runs the real `claude` unchanged.
 

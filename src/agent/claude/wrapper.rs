@@ -16,6 +16,9 @@ use crate::agent::AGENT_ID_VAR;
 use crate::paths;
 use crate::state::State;
 
+/// The env var that Claude Code sets for the commands that it runs.
+const NESTED_VAR: &str = "CLAUDECODE";
+
 /// What the wrapper does for one start.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Decision {
@@ -32,8 +35,8 @@ pub enum Decision {
         /// The quarantine settings file.
         settings: PathBuf,
     },
-    /// Not ranch's business: outside herdr, or a workspace ranch does not
-    /// manage.
+    /// Not ranch's business: outside herdr, a workspace ranch does not
+    /// manage, or a `claude` that another Claude Code runs.
     PassThrough,
 }
 
@@ -67,8 +70,11 @@ pub fn run() -> Result<()> {
 /// Identity: `RANCH_AGENT_ID`, else this pane (`HERDR_PANE_ID`) in ranch
 /// state. herdr drops pane env on a cold restart, but pane ids survive, so
 /// the lookup still works after a restart.
+///
+/// A `claude` that an agent runs from its own shell inherits both variables,
+/// but it is not that agent: it must not get the agent's name or memory.
 pub fn decide() -> Result<Decision> {
-    if std::env::var_os("HERDR_ENV").is_none() {
+    if std::env::var_os("HERDR_ENV").is_none() || std::env::var_os(NESTED_VAR).is_some() {
         return Ok(Decision::PassThrough);
     }
     let state = State::load(&paths::session_name(None))?;

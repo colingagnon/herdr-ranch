@@ -86,3 +86,19 @@ log = [
   "claude hello",
   "claude hello",
 ]
+
+# A `claude` that Claude Code itself runs: unchanged, although the pane
+# belongs to an agent.
+[[step]]
+do = "type"
+workspace = "alpha"
+tab = "Maintainer"
+text = "CLAUDECODE=1 claude -p nested"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer hello",
+  "claude --settings {state}/agents/_quarantine.settings.json hello",
+  "claude hello",
+  "claude hello",
+  "claude -p nested",
+]

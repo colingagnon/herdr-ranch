@@ -36,11 +36,12 @@ const RPC_TIMEOUT: Duration = Duration::from_secs(30);
 /// Leave room under the 108-byte `sun_path` limit.
 const MAX_SOCKET_PATH: usize = 100;
 
-/// Whether a variable comes from the herdr session that runs the tests. A
+/// Whether a variable comes from the herdr session, or from the Claude Code
+/// process, that runs the tests. A
 /// new herdr variable must not reach the server under test: for example,
 /// `HERDR_STARTUP_CWD` makes a server open a workspace at start.
 fn is_host_var(name: &OsStr) -> bool {
-    name == "TERM_PROGRAM" || name.to_string_lossy().starts_with("HERDR_")
+    name == "TERM_PROGRAM" || name == "CLAUDECODE" || name.to_string_lossy().starts_with("HERDR_")
 }
 
 /// A throwaway herdr server with its own HOME. Stopped and removed on drop.
