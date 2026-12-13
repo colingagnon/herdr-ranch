@@ -26,6 +26,7 @@ Each example runs with the plugin installed, so its herdr hooks are active: `ran
 | [16-ports](16-ports/ranch.toml) | Stable ports per workspace from each repo's ranges |
 | [17-agents-md](17-agents-md/ranch.toml) | An `AGENTS.md` in each workspace folder, from one template (opt-in) |
 | [18-program-presets](18-program-presets/ranch.toml) | Program presets: `command`, `resume`, `env` and agent keys declared once, used by name |
+| [19-change-a-program](19-change-a-program/ranch.toml) | Change the program of an existing tab: `apply` records it, the next start uses it |
 
 ## Errors
 

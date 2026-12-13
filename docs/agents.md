@@ -6,7 +6,7 @@ This page is for a coding agent that manages a user's herdr setup with ranch. Re
 
 ranch is a herdr plugin. One file, `ranch.toml`, declares a herdr session: workspaces, tabs, panes, the programs in them, coding agents, repos, env files and ports. `ranch apply` adds what is missing to the running herdr server. herdr hooks then start each program when its workspace first gets focus after a server start.
 
-`apply` only adds. It never closes, moves or changes a workspace, tab, pane or checkout that exists. Something in herdr that is not in the file is reported as an extra and left alone.
+`apply` only adds. It never closes, moves or changes a workspace, tab, pane or checkout that exists, and it never stops a program. When the program of an existing tab changes, `plan` shows `update`, and the new program runs at its next start. Something in herdr that is not in the file is reported as an extra and left alone.
 
 ## Files
 
@@ -65,5 +65,6 @@ Tokens in commands, env values and `.env.local` templates: `{port.<name>}`, `{wo
 - An agent's id is `<workspace id>/<agent>`, for example `web/reviewer`. Agents use the id to address each other. A tab label is not an agent name.
 - ranch starts each agent with `--name <id>`. With `memory = "own"` it also gives the agent its own memory folder, so agents in the same folder do not share one memory.
 - An agent resumes its own conversation when its workspace gets focus after a restart.
+- To restart an agent with a changed program: the user exits the agent, then types `ranch run` in its pane. That starts a new conversation, because herdr drops the session id when the agent exits. To keep the conversation, run this in the pane before `ranch run`, with the id that Claude Code prints at exit: `herdr pane report-agent-session $HERDR_PANE_ID --source herdr:claude --agent claude --agent-session-id <id>`. Typing `claude` there does not use the declared flags.
 - To find another agent, run `herdr agent list`. The agent id is in `terminal_title_stripped`; use that entry's `pane_id`. Claude Code agents can also message the session that has the id as its name.
 - With `agents_md` in `ranch.toml`, each workspace folder gets an `AGENTS.md` from a template. Change the template, not the file. Claude Code skips `AGENTS.md` when a `CLAUDE.md` exists in the folder or in a parent folder, so put shared rules in the template, not in a `CLAUDE.md` above the workspaces. Do not import files from outside the workspace folder in `CLAUDE.md` or `AGENTS.md`: Claude Code asks the user to approve such an import in each folder.

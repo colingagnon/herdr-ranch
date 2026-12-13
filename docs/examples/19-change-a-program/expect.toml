@@ -1,0 +1,54 @@
+setup.stubs = ["claude"]
+setup.herdr_config = """
+[session]
+resume_agents_on_restore = false
+"""
+log = ["claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer"]
+
+[[workspace]]
+label = "team"
+  [[workspace.tab]]
+  label = "Maintainer"
+
+# The edited preset: recorded, and the running agent is not touched.
+[[step]]
+do = "apply"
+config = "ranch-v2.toml"
+stdout = ["updated tab \"team\" / \"Maintainer\""]
+stdout_absent = ["created", "kept"]
+log = ["claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer"]
+
+# A second apply has nothing to change.
+[[step]]
+do = "apply"
+config = "ranch-v2.toml"
+stdout = ["kept    tab \"team\" / \"Maintainer\""]
+stdout_absent = ["updated"]
+
+# Exit the agent, give herdr the session id, then `ranch run`: the agent
+# resumes with the new flags. (The stub never loses its id. The fact test
+# `agent_exit_drops_the_session_ref` covers the loss.)
+[[step]]
+do = "type"
+workspace = "team"
+tab = "Maintainer"
+text = "exit"
+
+[[step]]
+do = "type"
+workspace = "team"
+tab = "Maintainer"
+text = "herdr pane report-agent-session $HERDR_PANE_ID --source herdr:claude --agent claude --agent-session-id stub-session; ranch run"
+log = [
+  "claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer",
+  "claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer --remote-control --resume stub-session",
+]
+
+# The new program also survives a herdr restart.
+[[step]]
+do = "restart"
+log = [
+  "claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer",
+  "claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer --remote-control --resume stub-session",
+  "claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer --remote-control --resume stub-session",
+]

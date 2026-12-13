@@ -78,8 +78,8 @@ ranch status    # health, and what runs where
 | Command | Does | Changes the server |
 |---|---|---|
 | `ranch check` | Checks the file | no |
-| `ranch plan` | Shows what `apply` would create, keep, or leave as extra. `--exit-code`: exit 2 when changes are pending. | no |
-| `ranch apply` | Creates what is missing. Never closes or moves anything. | adds only |
+| `ranch plan` | Shows what `apply` would create, update, keep, or leave as extra. `--exit-code`: exit 2 when changes are pending. | no |
+| `ranch apply` | Creates what is missing, and records changed programs for their next start. Never closes, moves or stops anything. | adds only |
 | `ranch status` | Hooks, the herdr setting, each pane (dormant / started / missing), each agent's memory, orphaned memory, quarantine, the wrapper, and a list of problems | no |
 | `ranch export` | Writes a ranch file from the live server (`--output FILE`, `--force`). Panes that ranch manages are exact; for other panes, comments show what runs there. | no |
 
@@ -99,7 +99,8 @@ ranch looks for the file in this order: `--config <path>`, `./ranch.toml`, then 
 - `start = "focus"` (the default): the pane is a plain shell until its workspace gets focus. Then ranch starts the program in it.
 - `start = "eager"`: the program starts at once, and again after each server start.
 - The workspace that has focus starts at once, after `apply` and after a server start.
-- Each program starts at most once per server run. If you stop it, it stays stopped until the next server start.
+- Each program starts at most once per server run. If you stop it, it stays stopped until the next server start, or until you type `ranch run` in its pane.
+- To change a program that runs: edit the file, run `ranch apply`, exit the program, and type `ranch run` in its pane. An agent then starts a new conversation. [Example 19](docs/examples/19-change-a-program/ranch.toml) shows how to resume the old one. After a herdr restart, all of this happens without you.
 
 ranch starts a program by typing a short line into the pane's shell: ` ranch run`, with a leading space. Most shells keep such lines out of history:
 

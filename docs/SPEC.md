@@ -194,10 +194,16 @@ resume = ["claude", "--remote-control", "--resume", "{session_id}"]
 Decided 2026-11-16. **Tested** (example 13).
 - `apply` matches what exists by label: workspace label, then tab label in that workspace.
 - It creates what is missing and keeps what exists. It never closes or moves anything.
+- A changed program of an existing tab (`command`, `resume`, `env`, `start`, agent keys, or a preset that it uses) is an `update`: `apply` records the new program in ranch state. The running process and its claim are not touched. The new program runs at the pane's next start. **Tested** (example 19).
+  - Match of programs to live panes: an agent by its id, then an unchanged program, then the rest by position. The match by position needs the planned number of panes, because the operator can add, close or swap panes.
+  - If there is no safe match, or if ranch does not manage the tab's panes, the tab is reported as `differs` and left as it is.
+  - To use the new program at once: exit the program, then type `ranch run` in its pane.
+  - herdr drops the agent session when the agent exits, so `ranch run` then starts a new conversation. To resume the old one, first give herdr its session id again, in that pane: `herdr pane report-agent-session $HERDR_PANE_ID --source herdr:claude --agent claude --agent-session-id <id>`. **Tested** (example 19, fact `agent_exit_drops_the_session_ref`).
+  - Not updated: the cwd, the split layout, and the env of the shell under the program.
 - Items on the server that are not in the file are reported as `extra` and left as they are.
 - Running `apply` twice changes nothing the second time.
 - No consent prompt for these changes, until a real case shows a need.
-- stdout lists each item: `created …`, `kept …`, `extra … (not in the file; left as is)`.
+- stdout lists each item: `created …`, `kept …`, `updated …`, `differs … (<reason>; left as is)`, `extra … (not in the file; left as is)`.
 
 ## 8. Starting programs
 
@@ -344,6 +350,7 @@ Pinned in `herdr_facts.rs`. They hold on herdr 0.9.2 and 0.9.5.
 | `pane.report_agent` with `resume_argv` runs after a restart, eagerly | Not used (one process per pane was rejected) |
 | `[[startup]]` runs at every server start, not at link | `ranch boot` |
 | `[[events]] on = "workspace.focused"` runs on every workspace focus (API and TUI keyboard), with the workspace ID in `HERDR_PLUGIN_EVENT_JSON`. Not documented (§16). | `ranch on-focus` |
+| The agent session is gone when the agent process exits, and can be reported again | §7.1 |
 | herdr sends no focus event when the focus does not change | `apply` starts the focused workspace itself |
 | A startup hook may run long, and herdr does not stop it on server stop | Why ranch keeps no process running |
 | Focus emits `workspace_focused` (API and TUI keyboard) | The trigger |
@@ -385,7 +392,7 @@ Decided (2026-11-16):
 Open:
 - Q5. Repos, env and ports per workspace: in scope for 0.1.0 (operator, 2026-11-16). Tracked in issue #1, with its open questions (clones or worktrees, private repos, port range, env for plain shells).
 - Q6. Migration of existing memory stores and conversations into per-agent folders (low priority; the target path may change).
-- Q8. Mouse focus, subagent memory, and `--name` in Remote Control: still to verify.
+- Q8. Mouse focus and subagent memory: still to verify. (`--name` sets the Remote Control session title, so each session has its agent id as title: Claude Code docs, 2026-12-13.)
 - Q9. Windows support (herdr supports it; ranch assumes POSIX shells and Unix sockets today).
 
 ## 16. Risks

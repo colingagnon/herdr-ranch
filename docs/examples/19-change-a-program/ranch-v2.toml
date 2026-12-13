@@ -1,0 +1,15 @@
+# `ranch.toml` after an edit: the preset now turns on remote control.
+
+[program.agent]
+kind = "claude"
+command = ["claude", "--remote-control"]
+resume = ["claude", "--remote-control", "--resume", "{session_id}"]
+
+[[workspace]]
+label = "team"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "Maintainer"
+  agent = "maintainer"
+  program = "agent"

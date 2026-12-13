@@ -430,3 +430,41 @@ fn relative_hook_command_resolves_in_plugin_folder() {
         plugin.canonicalize().unwrap().to_str().unwrap()
     );
 }
+
+/// When the agent process exits, herdr drops the session ref of its pane. A
+/// ref that is reported after the exit stays.
+#[test]
+fn agent_exit_drops_the_session_ref() {
+    let server = TestServer::start().unwrap();
+    let (_, pane) = workspace(&server, json!({}));
+    let get = || {
+        let out = server.rpc("pane.get", json!({"pane_id": pane})).unwrap();
+        out["pane"].clone()
+    };
+    // herdr knows an agent by its process name: a `sleep` named `claude`.
+    let agent = server.home().join("claude");
+    std::fs::copy("/bin/sleep", &agent).unwrap();
+    let line = format!("{} 600", agent.display());
+    server
+        .rpc(
+            "pane.send_input",
+            json!({"pane_id": pane, "text": line, "keys": ["enter"]}),
+        )
+        .unwrap();
+    wait_for(|| get()["agent"] == "claude");
+    report_claude_session(&server, &pane, "sess-3");
+    assert_eq!(get()["agent_session"]["value"], "sess-3");
+
+    server
+        .rpc(
+            "pane.send_input",
+            json!({"pane_id": pane, "text": "", "keys": ["ctrl+c"]}),
+        )
+        .unwrap();
+    wait_for(|| get()["agent"].is_null());
+    assert!(get()["agent_session"].is_null(), "{}", get());
+
+    report_claude_session(&server, &pane, "sess-3");
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(get()["agent_session"]["value"], "sess-3");
+}

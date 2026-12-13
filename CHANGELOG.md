@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - `ranch check` and `ranch apply`: declare workspaces, tabs, splits, cwd, env and commands in `ranch.toml`. `apply` adds only what is missing and reports extras.
+- `ranch plan` shows `update` for an existing tab whose program changed, and `ranch apply` records the new program for its next start.
 - Config discovery: `--config`, then `./ranch.toml`, then the plugin config folder.
 - Start on focus: programs start the first time their workspace gets focus after a server start, through herdr's `[[startup]]` and `workspace.focused` hooks. `start = "eager"` starts at once.
 - Agent resume on focus with `resume = [..., "{session_id}"]`, using herdr's recorded agent session.

@@ -13,7 +13,9 @@ use crate::state::{ManagedPane, ManagedWorkspace, State};
 /// Apply `plan` to the server and return what it did (see [`diff::diff`]).
 ///
 /// Creates what is missing, keeps what exists, and never closes or moves
-/// anything. Running it twice changes nothing the second time.
+/// anything. A changed program of an existing tab goes into ranch state: it
+/// runs at the pane's next start, and a running process is not touched.
+/// Running it twice changes nothing the second time.
 ///
 /// After apply, the workspace that had focus keeps it (on an empty server:
 /// the first new workspace). `eager` programs and the focused workspace's
@@ -62,6 +64,22 @@ pub fn apply(client: &Client, plan: &Plan) -> Result<Diff> {
                 (ws_id, Some(root_tab), &[][..])
             }
         };
+        for update in live.iter().flat_map(|l| &l.updates) {
+            match &update.program {
+                Some(program) => {
+                    let pane = ManagedPane {
+                        workspace_id: ws_id.clone(),
+                        workspace: ws.label.clone(),
+                        tab: update.tab.clone(),
+                        program: program.clone(),
+                    };
+                    state.panes.insert(update.pane_id.clone(), pane);
+                }
+                None => {
+                    state.panes.remove(&update.pane_id);
+                }
+            }
+        }
         for tab in ws.tabs.iter().filter(|t| !live_tabs.contains(&t.label)) {
             let out = client.call(
                 "layout.apply",
