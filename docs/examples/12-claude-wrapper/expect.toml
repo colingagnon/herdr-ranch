@@ -1,0 +1,104 @@
+setup.wrapper = true
+setup.stubs = ["claude"]
+setup.herdr_config = """
+[session]
+resume_agents_on_restore = false
+"""
+
+# ranch's own start already has both flags; the wrapper adds nothing.
+log = ["claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer"]
+
+[[json]]
+path = "{state}/agents/_quarantine.settings.json"
+equals = '{"autoMemoryDirectory": "~/.claude/agent-memory/_quarantine"}'
+
+[[workspace]]
+label = "alpha"
+  [[workspace.tab]]
+  label = "Maintainer"
+  [[workspace.tab]]
+  label = "shell"
+[[workspace]]
+label = "other"
+  [[workspace.tab]]
+  label = "shell"
+
+# Restart while "other" has focus: alpha stays dormant, and its panes are
+# fresh shells with no ranch env.
+[[step]]
+do = "focus"
+workspace = "other"
+
+[[step]]
+do = "restart"
+
+# Typed by hand in the agent's pane: found by pane ID.
+[[step]]
+do = "type"
+workspace = "alpha"
+tab = "Maintainer"
+text = "claude hello"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer hello",
+]
+
+# Typed in a pane of a ranch workspace with no agent: quarantine.
+[[step]]
+do = "type"
+workspace = "alpha"
+tab = "shell"
+text = "claude hello"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer hello",
+  "claude --settings {state}/agents/_quarantine.settings.json hello",
+]
+
+# Typed in another workspace of the ranch file, where no agent has its
+# own memory: unchanged. There is no per-agent memory there to protect.
+[[step]]
+do = "type"
+workspace = "other"
+tab = "shell"
+text = "claude hello"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer hello",
+  "claude --settings {state}/agents/_quarantine.settings.json hello",
+  "claude hello",
+]
+
+# Typed in a workspace made by hand, outside the ranch file: unchanged.
+[[step]]
+do = "new-workspace"
+workspace = "manual"
+
+[[step]]
+do = "type"
+workspace = "manual"
+tab = "1"
+text = "claude hello"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer hello",
+  "claude --settings {state}/agents/_quarantine.settings.json hello",
+  "claude hello",
+  "claude hello",
+]
+
+# A `claude` that Claude Code itself runs: unchanged, although the pane
+# belongs to an agent.
+[[step]]
+do = "type"
+workspace = "alpha"
+tab = "Maintainer"
+text = "CLAUDECODE=1 claude -p nested"
+log = [
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer",
+  "claude --settings {state}/agents/alpha/maintainer.settings.json --name alpha/maintainer hello",
+  "claude --settings {state}/agents/_quarantine.settings.json hello",
+  "claude hello",
+  "claude hello",
+  "claude -p nested",
+]

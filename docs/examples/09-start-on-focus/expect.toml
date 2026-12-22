@@ -1,0 +1,39 @@
+# After apply, alpha (the first workspace) has focus, so it starts. beta waits.
+files = ["alpha.txt"]
+absent = ["beta.txt"]
+
+[[workspace]]
+label = "alpha"
+  [[workspace.tab]]
+  label = "server"
+  [[workspace.tab]]
+  label = "shell"
+[[workspace]]
+label = "beta"
+  [[workspace.tab]]
+  label = "server"
+
+[[step]]
+do = "focus"
+workspace = "beta"
+files = ["beta.txt"]
+
+# A repeat focus does not start a second copy: the pane is busy.
+[[step]]
+clear = ["alpha.txt"]
+do = "focus"
+workspace = "alpha"
+absent = ["alpha.txt"]
+
+# After a restart: alpha had focus, so it starts at once (with its env,
+# which herdr itself drops on restart). beta waits.
+[[step]]
+clear = ["alpha.txt", "beta.txt"]
+do = "restart"
+files = ["alpha.txt"]
+absent = ["beta.txt"]
+
+[[step]]
+do = "focus"
+workspace = "beta"
+files = ["beta.txt"]

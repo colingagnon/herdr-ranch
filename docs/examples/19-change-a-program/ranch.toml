@@ -1,0 +1,28 @@
+# Change a program: edit the file, apply, restart the program.
+#
+# `apply` never stops a program. When the command, env, agent keys or preset
+# of an existing tab change, `ranch plan` shows `update`, and `ranch apply`
+# records the new program. It runs at the pane's next start:
+# - After the next herdr restart. An agent resumes its conversation.
+# - At once, when you exit the program and type `ranch run` in its pane. An
+#   agent then starts a new conversation, because herdr forgets the session
+#   id when the agent exits. To resume, first give the id back, in that pane:
+#
+#     herdr pane report-agent-session $HERDR_PANE_ID --source herdr:claude \
+#       --agent claude --agent-session-id <id>
+#
+# Here `ranch-v2.toml` is the same file after an edit to the preset.
+
+[program.agent]
+kind = "claude"
+command = ["claude"]
+resume = ["claude", "--resume", "{session_id}"]
+
+[[workspace]]
+label = "team"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "Maintainer"
+  agent = "maintainer"
+  program = "agent"

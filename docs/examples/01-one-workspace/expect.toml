@@ -1,0 +1,11 @@
+# ranch names the file it uses, on stderr.
+stderr = ["ranch: config {root}/ranch.toml (./ranch.toml)"]
+stdout = ["created workspace \"project\"", "created tab \"project\" / \"main\""]
+
+[[workspace]]
+label = "project"
+  [[workspace.tab]]
+  label = "main"
+  layout = "_"
+    [[workspace.tab.pane]]
+    cwd = "{root}"

@@ -1,0 +1,38 @@
+# An AGENTS.md in each workspace folder, from one template.
+#
+# Coding agents read the AGENTS.md in their working folder. With
+# `agents_md`, `apply` writes one into each workspace folder, so every
+# agent gets the same notes on how to work in the setup.
+#
+# `agents_md` is off unless you set it:
+# - `agents_md = true` uses ranch's template: agent ids, how to find and
+#   message another agent, and the rule that the layout comes from this
+#   file (see ranch-v2.toml);
+# - `agents_md = "<path>"` uses your own template (relative to this file).
+#   Tokens such as `{workspace.label}` and `{var.<name>}` work in it.
+#
+# ranch writes only where it is safe:
+# - the first line of the file marks it as ranch's. The next `apply`
+#   replaces a file with this line, so a change to the template reaches
+#   every workspace;
+# - a file without the line is yours, and ranch leaves it alone ("beta");
+# - a folder in a git repo gets no new file, because it would show as
+#   untracked in that repo.
+
+agents_md = "AGENTS.template.md"
+
+[[workspace]]
+label = "alpha"
+cwd = "alpha"
+vars = { team = "web" }
+
+  [[workspace.tab]]
+  label = "main"
+
+[[workspace]]
+label = "beta"
+cwd = "beta"
+vars = { team = "data" }
+
+  [[workspace.tab]]
+  label = "main"

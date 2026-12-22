@@ -1,0 +1,32 @@
+setup.stubs = ["claude"]
+# One repair served both agents. The agent with no repair is blocked.
+files = ["ready", "repair-ran"]
+log = [
+  "claude --settings {state}/agents/team/one.settings.json --name team/one",
+  "claude --settings {state}/agents/team/two.settings.json --name team/two",
+]
+
+[[workspace]]
+label = "desk"
+  [[workspace.tab]]
+  label = "shell"
+[[workspace]]
+label = "team"
+  [[workspace.tab]]
+  label = "One"
+  [[workspace.tab]]
+  label = "Two"
+  [[workspace.tab]]
+  label = "Blocked"
+
+# Fix the cause, then retry in the pane.
+[[step]]
+do = "type"
+workspace = "team"
+tab = "Blocked"
+text = "touch go; ranch run"
+log = [
+  "claude --settings {state}/agents/team/one.settings.json --name team/one",
+  "claude --settings {state}/agents/team/two.settings.json --name team/two",
+  "claude --settings {state}/agents/team/blocked.settings.json --name team/blocked",
+]

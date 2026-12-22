@@ -1,0 +1,16 @@
+setup.dirs = ["app/api", "app/web"]
+
+[[workspace]]
+label = "app"
+  [[workspace.tab]]
+  label = "shell"
+    [[workspace.tab.pane]]
+    cwd = "{root}/app"
+  [[workspace.tab]]
+  label = "api"
+    [[workspace.tab.pane]]
+    cwd = "{root}/app/api"
+  [[workspace.tab]]
+  label = "web"
+    [[workspace.tab.pane]]
+    cwd = "{root}/app/web"

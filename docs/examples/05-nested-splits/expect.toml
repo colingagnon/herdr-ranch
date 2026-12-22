@@ -1,0 +1,8 @@
+[[workspace]]
+label = "project"
+  [[workspace.tab]]
+  label = "dev"
+  layout = "right(editor, down(tests, logs))"
+  [[workspace.tab]]
+  label = "three"
+  layout = "right(a, right(b, c))"

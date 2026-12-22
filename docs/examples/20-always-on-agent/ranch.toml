@@ -1,0 +1,41 @@
+# Always-on agents: start with herdr, with no visit to the tab.
+#
+# By default a program starts when its workspace first gets focus. An agent
+# that you reach from elsewhere, for example with Claude Code's Remote
+# Control, must run before anyone looks at it. `start = "eager"` does that:
+# the agent starts when herdr starts, and it resumes its conversation.
+#
+# Put `start` in a preset, and an agent is always on with one word. Each
+# running agent uses memory, so keep the others on the default.
+
+[program.claude-always-on]
+kind = "claude"
+start = "eager"
+command = ["claude", "--remote-control"]
+resume = ["claude", "--remote-control", "--resume", "{session_id}"]
+
+[program.claude]
+kind = "claude"
+command = ["claude"]
+resume = ["claude", "--resume", "{session_id}"]
+
+[[workspace]]
+label = "desk"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "shell"
+
+[[workspace]]
+label = "team"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "Maintainer"
+  agent = "maintainer"
+  program = "claude-always-on"
+
+  [[workspace.tab]]
+  label = "Builder"
+  agent = "builder"
+  program = "claude"

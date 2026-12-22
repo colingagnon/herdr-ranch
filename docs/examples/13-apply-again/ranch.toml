@@ -1,0 +1,21 @@
+# Run `apply` again after you change the file.
+#
+# `apply` matches what exists by label: the workspace label, then the tab
+# label in that workspace. It creates only what is missing and keeps the
+# rest. It never closes or moves anything: tabs and workspaces that are on
+# the server but not in the file are reported as `extra` and left as they
+# are. So `apply` is safe to run as often as you like.
+#
+# The ranch file is found in this order:
+#   1. `--config <path>`
+#   2. ./ranch.toml in the current folder
+#   3. the default: ~/.config/herdr/plugins/config/colingagnon.ranch/ranch.toml
+#
+# This example applies ranch.toml, then a bigger version, ranch-v2.toml.
+
+[[workspace]]
+label = "alpha"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "one"

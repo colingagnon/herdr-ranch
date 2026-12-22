@@ -1,0 +1,6 @@
+[[workspace]]
+label = "home"
+  [[workspace.tab]]
+  label = "main"
+    [[workspace.tab.pane]]
+    cwd = "{home}"

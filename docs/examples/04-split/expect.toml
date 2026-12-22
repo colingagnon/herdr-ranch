@@ -1,0 +1,11 @@
+setup.dirs = ["src"]
+
+[[workspace]]
+label = "project"
+  [[workspace.tab]]
+  label = "dev"
+  layout = "right(editor, shell)"
+    [[workspace.tab.pane]]
+    cwd = "{root}"
+    [[workspace.tab.pane]]
+    cwd = "{root}/src"

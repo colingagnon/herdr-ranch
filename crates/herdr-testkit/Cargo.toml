@@ -1,0 +1,16 @@
+[package]
+name = "herdr-testkit"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Throwaway herdr servers for tests: start, inspect, restart, tear down."
+license = "MIT"
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+tempfile = "3"
+
+[lints]
+workspace = true

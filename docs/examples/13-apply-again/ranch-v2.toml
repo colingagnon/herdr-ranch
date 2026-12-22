@@ -1,0 +1,18 @@
+# The second version of the file: one new tab, one new workspace.
+
+[[workspace]]
+label = "alpha"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "one"
+
+  [[workspace.tab]]
+  label = "two"
+
+[[workspace]]
+label = "beta"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "main"

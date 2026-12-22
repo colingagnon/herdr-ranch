@@ -1,0 +1,27 @@
+# Splits inside splits, and more than two panes in one split.
+#
+# A pane in `panes` can itself be a split. herdr splits are always in two,
+# so three panes in one split become a chain: right(a, right(b, c)).
+#
+#   +---------+---------+
+#   |         |  tests  |
+#   | editor  +---------+
+#   |         |  logs   |
+#   +---------+---------+
+
+[[workspace]]
+label = "project"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "dev"
+  split = "right"
+  panes = [
+    { label = "editor" },
+    { split = "down", panes = [{ label = "tests" }, { label = "logs" }] },
+  ]
+
+  [[workspace.tab]]
+  label = "three"
+  split = "right"
+  panes = [{ label = "a" }, { label = "b" }, { label = "c" }]

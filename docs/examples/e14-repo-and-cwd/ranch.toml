@@ -1,0 +1,13 @@
+# Error: `repo` and `cwd` on one tab. `repo` already sets the folder.
+[[repo]]
+name = "app"
+url = "./remotes/app.git"
+
+[[workspace]]
+label = "web"
+cwd = "web"
+repos = ["app"]
+  [[workspace.tab]]
+  label = "main"
+  repo = "app"
+  cwd = "app"

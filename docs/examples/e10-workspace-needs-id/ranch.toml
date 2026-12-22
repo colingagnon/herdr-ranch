@@ -1,0 +1,9 @@
+# Error: a workspace with agents needs a slug id. "My Team" is not one, so
+# set `id = "my-team"`.
+[[workspace]]
+label = "My Team"
+cwd = "."
+  [[workspace.tab]]
+  label = "one"
+  agent = "maintainer"
+  command = ["sh"]

@@ -1,0 +1,29 @@
+setup.git = ["app", "api"]
+stdout = ["allocated port alpha/web = 431", "allocated port alpha/api = 432", "allocated port beta/web = 431"]
+
+# alpha has focus after apply: its program starts with PORT from {port.web}.
+[[file]]
+path = "alpha/app/port.txt"
+contains = ["431"]
+
+[[file]]
+path = "alpha/app/.env.local"
+contains = ["PORT=431", "API_URL=http://localhost:432"]
+
+[[file]]
+path = "beta/app/.env.local"
+contains = ["PORT=431", "API_URL=http://localhost:432"]
+
+[[workspace]]
+label = "alpha"
+  [[workspace.tab]]
+  label = "web"
+[[workspace]]
+label = "beta"
+  [[workspace.tab]]
+  label = "web"
+
+# Again: the ports are kept, nothing new is allocated.
+[[step]]
+do = "apply"
+stdout_absent = ["allocated"]

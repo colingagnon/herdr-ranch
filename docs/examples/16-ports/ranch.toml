@@ -1,0 +1,42 @@
+# Ports per workspace, from each repo's ranges.
+#
+# `ports` on a repo names its port ranges. Each workspace that uses the repo
+# gets its own port per name: the lowest free one in the range. ranch keeps
+# it, so a workspace's ports stay the same across applies and restarts.
+#
+# Use them with {port.<name>} in env values, commands and .env.local
+# templates. Port names are unique across all repos, so one repo's template
+# can point at another repo's port, for example the API's URL.
+#
+# The registry is per OS user. Two OS users on one machine need ranges that
+# do not overlap.
+
+[[repo]]
+name = "app"
+url = "./remotes/app.git"
+ports = { web = [43100, 43199] }
+
+[[repo]]
+name = "api"
+url = "./remotes/api.git"
+ports = { api = [43200, 43299] }
+
+[[workspace]]
+label = "alpha"
+cwd = "alpha"
+repos = ["app", "api"]
+
+  [[workspace.tab]]
+  label = "web"
+  repo = "app"
+  command = ["sh", "-c", "echo $PORT > port.txt"]
+  env = { PORT = "{port.web}" }
+
+[[workspace]]
+label = "beta"
+cwd = "beta"
+repos = ["app", "api"]
+
+  [[workspace.tab]]
+  label = "web"
+  repo = "app"

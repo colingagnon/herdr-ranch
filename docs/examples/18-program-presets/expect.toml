@@ -1,0 +1,27 @@
+setup.stubs = ["claude"]
+
+# "team" has focus after apply, so its agents start at once.
+log = [
+  "claude --settings {state}/agents/team/maintainer.settings.json --name team/maintainer --remote-control",
+  "claude --settings {state}/agents/team/worker.settings.json --name team/worker",
+]
+
+# The preset's memory, and the tab's own `memory = "none"`.
+[[json]]
+path = "{state}/agents/team/maintainer.settings.json"
+equals = '{"autoMemoryDirectory": "~/.claude/agent-memory/team/maintainer"}'
+
+[[json]]
+path = "{state}/agents/team/worker.settings.json"
+equals = '{"autoMemoryEnabled": false}'
+
+[[workspace]]
+label = "team"
+  [[workspace.tab]]
+  label = "Maintainer"
+  [[workspace.tab]]
+  label = "Worker"
+  [[workspace.tab]]
+  label = "Server"
+    [[workspace.tab.pane]]
+    env = { TEAM = "web", MODE = "dev", PORT = "4000" }
