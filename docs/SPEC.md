@@ -273,6 +273,7 @@ For a `claude` that someone types by hand in a pane, for example after a cold re
 - Outside herdr (`HERDR_ENV` not set), it runs the real `claude` unchanged.
 - A nested `claude`, which an agent runs from its own shell, runs unchanged (decided 2026-12-13). It inherits the agent's env, but it must not get the agent's name or memory. The sign is `CLAUDECODE`, which Claude Code sets for its commands. **Tested** (example 12). Limit: a herdr server that a Claude Code process starts passes `CLAUDECODE` to all its panes, so there a hand-typed `claude` gets no identity; programs that ranch starts are not affected.
 - With an identity (§6), it adds `--settings` and `--name` unless the caller passed them. ranch's own starts already have them, so the wrapper adds nothing to those. **Tested** (example 12).
+- With an identity, it also adds the flags of the agent's declared `command` (each flag with the words after it, up to the next flag) that the caller did not pass. So a hand-typed `claude -r` gets the declared `--remote-control` (decided 2026-12-21). These flags go after the caller's args, before a `--`: a flag with an optional value, such as `--remote-control [name]`, takes the next word as its value. A caller whose first arg is one word with no space and no leading `-` runs a subcommand (`claude auth login`) and gets no declared flags; a one-word prompt counts as a subcommand too. **Tested** (unit tests).
 - It must never block a start. On any error, it runs the real `claude` unchanged.
 
 ### 9.3 No identity: quarantine

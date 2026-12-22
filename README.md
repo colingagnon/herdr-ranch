@@ -206,7 +206,7 @@ export PATH="$HOME/.local/share/ranch/bin:$PATH"   # in your shell profile
 
 | Where you type `claude` | What happens |
 |---|---|
-| A declared agent's pane | Its `--settings` and `--name` are added |
+| A declared agent's pane | Its `--settings` and `--name` are added, and the flags of its declared `command` that you did not type (for example `--remote-control`). A subcommand such as `claude auth login` gets only `--settings` and `--name`. |
 | Another pane in a workspace where an agent has `memory = "own"` | Memory goes to `~/.claude/agent-memory/_quarantine`, with a warning |
 | Anywhere else | The real `claude` runs unchanged |
 
