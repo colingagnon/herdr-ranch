@@ -520,6 +520,7 @@ mod tests {
                 kind: None,
                 memory: Memory::Default,
             }),
+            preflight: Vec::new(),
         })
     }
 

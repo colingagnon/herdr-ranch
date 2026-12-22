@@ -183,6 +183,22 @@ cwd = "~/work/web"
 
 A key on the tab wins over the preset's key, and `env` merges. A preset holds no `agent`, `label`, `cwd` or `repo`. ranch does not read the flags, so a preset works the same for any program or agent CLI. See [example 18](docs/examples/18-program-presets/ranch.toml).
 
+### Preflight checks (opt-in)
+
+A program can need something that ranch cannot see, for example a login. Declare checks, and ranch runs them in the pane before it starts the program:
+
+```toml
+[[program.claude-remote.preflight]]
+check  = ["claude", "auth", "status"]   # exit 0 = ready
+repair = ["claude", "auth", "login"]    # optional; runs in the pane
+```
+
+- When a check fails, the pane runs the `repair` in the foreground, then the check again. When many panes start at once, one pane runs the repair and the others wait for it: one login serves all agents.
+- Without a `repair`, or when it fails, the program is blocked. The pane shows the reason and goes back to its shell. Fix the cause, then type `ranch run` in the pane or focus the workspace again. Nothing retries by itself.
+- A check that runs longer than 10 seconds fails.
+
+Claude Code does not connect Remote Control again after a new login. An agent that starts while the login is expired stays offline until you type `/remote-control` in it. A login check prevents that. See [example 21](docs/examples/21-preflight/ranch.toml).
+
 ### An AGENTS.md in each workspace (opt-in)
 
 ```toml

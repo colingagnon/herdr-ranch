@@ -305,6 +305,12 @@ fn program(t: &mut Table, pane: &ManagedPane, ws_env: &std::collections::BTreeMa
     if p.start == Start::Eager {
         t.insert("start".into(), Toml::from("eager"));
     }
+    if !p.preflight.is_empty() {
+        t.insert(
+            "preflight".into(),
+            Toml::try_from(&p.preflight).expect("checks serialize"),
+        );
+    }
     // The workspace env is written once, at workspace level.
     let env: Table = p
         .env

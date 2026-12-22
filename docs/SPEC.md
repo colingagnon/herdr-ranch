@@ -97,6 +97,7 @@ A tab is a node with a `label`. A node is a pane or a split.
 | `kind` | tab, pane | Agent kind for the adapter. v1: `claude`. Needs `agent`. |
 | `memory` | tab, pane | `default` (Claude's own per-folder memory; ranch changes nothing), `own` or `none`. Needs `agent`. |
 | `program` | tab, pane | Name of a program preset (§5.5). Not on a split. |
+| `preflight` | tab, pane | Checks to pass before the program starts (§8.4): a list of `{ check = [argv], repair = [argv] }`; `repair` is optional. Needs `command`. |
 
 herdr splits are binary. A split of n panes becomes a chain: `right(a, right(b, c))`. **Tested** (example 05).
 
@@ -130,7 +131,7 @@ The whole file is checked before the first change to herdr. Any error stops `app
 - no tabs in a workspace; a duplicate workspace label or tab label;
 - a `cwd` that does not exist or is not a folder;
 - a split with fewer than 2 panes; `label`, `command`, `start`, `resume` or `agent` on a split;
-- `start`, `resume` or `agent` without `command`; `kind` or `memory` without `agent`;
+- `start`, `resume`, `agent` or `preflight` without `command`; `kind` or `memory` without `agent`; an empty preflight `check` or `repair`;
 - an agent slug that is not `[a-z][a-z0-9-]*` (max 32); a workspace with agents whose id is not a slug;
 - a duplicate agent id; an unknown `kind`; an unknown key.
 - a `program` that is not declared, or on a split; a preset name that is not a slug; a key in a preset other than those in §5.5. **Tested** (examples e15, e16).
@@ -147,7 +148,7 @@ command = ["claude", "--remote-control"]
 resume = ["claude", "--remote-control", "--resume", "{session_id}"]
 ```
 
-- A preset holds only `command`, `resume`, `start`, `env`, `kind` and `memory`. `agent`, `label`, `cwd`, `repo` and the split keys stay on the tab or pane: the preset says how, the tab says who and where. An agent id must be unique, so a preset never holds one.
+- A preset holds only `command`, `resume`, `start`, `env`, `kind`, `memory` and `preflight`. `agent`, `label`, `cwd`, `repo` and the split keys stay on the tab or pane: the preset says how, the tab says who and where. An agent id must be unique, so a preset never holds one.
 - A key on the tab or pane wins over the preset's key. `env` merges key by key, in this order: the workspace's (and any split's), the preset's, the node's own.
 - `kind` and `memory` apply only to a node with an `agent`, so one preset serves agent panes and plain panes.
 - A preset cannot use another preset.
@@ -247,6 +248,18 @@ resume_agents_on_restore = false
 ```
 
 herdr still records each agent session, so ranch resumes it on focus. **Tested** (facts `native_claude_resume_is_eager`, `resume_off_keeps_the_session_ref`). This setting is per OS user and applies to all agents, including agents that ranch does not manage. `ranch status` must warn when it is not set.
+
+### 8.4 Preflight checks
+
+A program can need something that ranch cannot see, for example a login. `preflight` lists checks; ranch gives no meaning to their argv (decided 2026-12-21: generic, no polling, no restart loop). **Tested** (example 21, unit tests).
+
+- `ranch run` runs the checks in the pane, in order, before it starts the program, with the program's env. `argv[0]` is looked up outside the wrapper folder, as for the program.
+- A check passes on exit status 0. A check that runs longer than 10 seconds is killed and fails.
+- When a check fails and has a `repair`, the pane runs the repair in the foreground, with its terminal (for example an interactive login), then the check again.
+- When the check still fails, or has no `repair`, the program is blocked: `ranch run` prints the reason (the check and the last lines of its output), gives up the pane's claim for the server run, and exits to the shell. No process runs in the pane.
+- One lock file per check (in the session folder) makes panes that start together take turns. A pane that waits prints which pane runs the repair. After the wait, it uses the result written during the wait: one repair serves all of them. A pane that the user closes during a repair leaves a "did not finish" result, so the waiting panes stay blocked and do not start a second repair.
+- Nothing retries by itself. `ranch run` in the pane retries. So does the next focus of the workspace, because the blocked pane gave up its claim.
+- A program with no `preflight` starts as before.
 
 ## 9. Agents
 
@@ -395,6 +408,7 @@ Decided (2026-11-16):
 Open:
 - Q5. Repos, env and ports per workspace: in scope for 0.1.0 (operator, 2026-11-16). Tracked in issue #1, with its open questions (clones or worktrees, private repos, port range, env for plain shells).
 - Q6. Migration of existing memory stores and conversations into per-agent folders (low priority; the target path may change).
+- Q11. Claude Code 2.1.346 does not connect Remote Control again after a new login (observed 2026-12-21). An agent that started while the login was expired stays offline until someone types `/remote-control` in it. A preflight check of the login (§8.4) keeps such agents from starting before the login.
 - Q8. Mouse focus and subagent memory: still to verify. (`--name` sets the Remote Control session title, so each session has its agent id as title: Claude Code docs, 2026-12-13.)
 - Q9. Windows support (herdr supports it; ranch assumes POSIX shells and Unix sockets today).
 

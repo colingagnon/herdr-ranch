@@ -1,0 +1,72 @@
+# Preflight: checks that must pass before a program starts.
+#
+# A program can need something that ranch cannot see, for example a login.
+# `preflight` lists checks: commands that exit 0 when all is ready. ranch
+# knows nothing about what they test. `ranch run` runs them in the pane,
+# in order, before it starts the program.
+#
+# When a check fails:
+# - With a `repair`, the pane runs the repair in the foreground (for
+#   example an interactive login), then the check again. When many panes
+#   start at once, one pane runs the repair and the others wait for it.
+#   One login serves all agents.
+# - Without a `repair`, or when the repair fails, the program is blocked.
+#   The pane shows the reason and goes back to its shell. Nothing retries
+#   by itself: run `ranch run` in the pane, or focus the workspace again.
+#
+# A check that runs longer than 10 seconds fails. A program with no
+# `preflight` starts with no checks.
+#
+# For Claude Code, a preset can look like this:
+#
+#   [[program.claude-always-on.preflight]]
+#   check  = ["claude", "auth", "status"]
+#   repair = ["claude", "auth", "login"]
+#
+# Here, plain shell commands stand in for the login.
+
+[program.agent]
+kind = "claude"
+start = "eager"
+command = ["claude"]
+
+  # "Logged in" is the file `ready`. The repair creates it. `mkdir` fails
+  # the second time, so a second repair would block an agent.
+  [[program.agent.preflight]]
+  check = ["test", "-f", "ready"]
+  repair = ["sh", "-c", "mkdir repair-ran && touch ready"]
+
+[program.needs-go]
+kind = "claude"
+start = "eager"
+command = ["claude"]
+
+  # No repair: ranch only reports the failure.
+  [[program.needs-go.preflight]]
+  check = ["sh", "-c", "test -f go || { echo 'the file go is missing'; exit 1; }"]
+
+[[workspace]]
+label = "desk"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "shell"
+
+[[workspace]]
+label = "team"
+cwd = "."
+
+  [[workspace.tab]]
+  label = "One"
+  agent = "one"
+  program = "agent"
+
+  [[workspace.tab]]
+  label = "Two"
+  agent = "two"
+  program = "agent"
+
+  [[workspace.tab]]
+  label = "Blocked"
+  agent = "blocked"
+  program = "needs-go"

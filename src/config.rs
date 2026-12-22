@@ -53,6 +53,21 @@ pub struct Preset {
     pub kind: Option<AgentKind>,
     /// See [`Node::memory`]. Used only by a pane that declares an `agent`.
     pub memory: Option<Memory>,
+    /// See [`Node::preflight`].
+    pub preflight: Option<Vec<Check>>,
+}
+
+/// A check that must pass before a program starts. See
+/// [`Node::preflight`].
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Check {
+    /// argv. Exit status 0 means ready. Not run through a shell.
+    pub check: Vec<String>,
+    /// argv that `ranch run` runs in the pane, in the foreground, when
+    /// `check` fails. Without it, ranch only reports the failure.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repair: Option<Vec<String>>,
 }
 
 /// The `agents_md` key: `true` for ranch's template, or a template path
@@ -176,6 +191,8 @@ pub struct Tab {
     pub kind: Option<AgentKind>,
     /// See [`Node::memory`].
     pub memory: Option<Memory>,
+    /// See [`Node::preflight`].
+    pub preflight: Option<Vec<Check>>,
     /// See [`Node::split`].
     pub split: Option<Direction>,
     /// See [`Node::ratio`].
@@ -200,6 +217,7 @@ impl Tab {
             agent: self.agent.clone(),
             kind: self.kind,
             memory: self.memory,
+            preflight: self.preflight.clone(),
             split: self.split,
             ratio: self.ratio,
             panes: self.panes.clone(),
@@ -235,6 +253,9 @@ pub struct Node {
     pub kind: Option<AgentKind>,
     /// Agent memory. Default: [`Memory::Default`].
     pub memory: Option<Memory>,
+    /// Checks that `ranch run` runs, in order, before it starts `command`.
+    /// A failed check blocks the program: see [`crate::preflight`].
+    pub preflight: Option<Vec<Check>>,
     /// Makes this node a split.
     pub split: Option<Direction>,
     /// Size of the first child of a split, between 0 and 1.

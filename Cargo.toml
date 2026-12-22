@@ -2,7 +2,7 @@
 name = "herdr-ranch"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.89"
 description = "Declarative herdr workspaces, with programs that start on focus and agents with their own memory."
 license = "MIT"
 repository = "https://github.com/colingagnon/herdr-ranch"

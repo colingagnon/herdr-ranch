@@ -28,6 +28,7 @@ Each example runs with the plugin installed, so its herdr hooks are active: `ran
 | [18-program-presets](18-program-presets/ranch.toml) | Program presets: `command`, `resume`, `env` and agent keys declared once, used by name |
 | [19-change-a-program](19-change-a-program/ranch.toml) | Change the program of an existing tab: `apply` records it, the next start uses it |
 | [20-always-on-agent](20-always-on-agent/ranch.toml) | An agent that starts with herdr and resumes, with no visit to its tab |
+| [21-preflight](21-preflight/ranch.toml) | Checks that must pass before a program starts, with one repair for many panes |
 
 ## Errors
 

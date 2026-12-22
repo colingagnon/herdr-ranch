@@ -21,6 +21,7 @@ pub mod hooks;
 pub mod paths;
 pub mod plan;
 pub mod ports;
+pub mod preflight;
 pub mod repo;
 pub mod run;
 pub mod shell;

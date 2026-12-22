@@ -82,6 +82,16 @@ fn claim(session: &str, run: &str, pane_id: &str) -> Result<bool> {
     }
 }
 
+/// Give up the claim of a pane for the current run, so that the next
+/// hook may start it again. A pane with no claim is fine.
+pub fn release(client: &Client, pane_id: &str) -> Result<()> {
+    let file = claim_path(client.session(), &run_id(client)?, pane_id)?;
+    match std::fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
+        _ => Ok(()),
+    }
+}
+
 /// Remove the claims of earlier runs.
 fn prune_claims(session: &str, run: &str) -> Result<()> {
     for entry in std::fs::read_dir(claims_root(session)?)

@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - `ranch check` and `ranch apply`: declare workspaces, tabs, splits, cwd, env and commands in `ranch.toml`. `apply` adds only what is missing and reports extras.
 - `ranch plan` shows `update` for an existing tab whose program changed, and `ranch apply` records the new program for its next start.
 - `ranch apply` removes the records of panes that are closed in herdr; `ranch plan` shows them as `forget`.
+- `preflight` on a program: checks that `ranch run` runs before it starts the program, each with an optional `repair` that runs in the pane. One repair serves all panes that start together. A failed check blocks the program until `ranch run` or the next focus; nothing retries by itself.
 - The `claude` wrapper adds the flags of the agent's declared `command` that the caller did not pass, so a hand-typed `claude -r` gets `--remote-control`. A subcommand such as `claude auth login` does not get them.
 - The `claude` wrapper leaves a `claude` that an agent runs from its own shell unchanged: no agent name, no agent memory.
 - Config discovery: `--config`, then `./ranch.toml`, then the plugin config folder.

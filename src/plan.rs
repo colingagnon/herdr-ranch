@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 use crate::agent::{self, AgentFiles, AgentRef};
 use crate::agents_md;
 use crate::config::{
-    self, AgentKind, AgentsMd, Config, Direction, Memory, Node, Preset, Repo, RepoUse, Start,
-    Workspace,
+    self, AgentKind, AgentsMd, Check, Config, Direction, Memory, Node, Preset, Repo, RepoUse,
+    Start, Workspace,
 };
 use crate::paths;
 use crate::ports::Registry;
@@ -110,6 +110,9 @@ pub struct Program {
     /// The declared agent, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub agent: Option<AgentRef>,
+    /// Checks to pass before the program starts, as declared.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub preflight: Vec<Check>,
 }
 
 /// An agent declared on a pane, before its id is known.
@@ -556,6 +559,7 @@ fn expand(n: &Node, programs: &BTreeMap<String, Preset>, ctx: &str) -> Result<No
     out.command = out.command.or_else(|| preset.command.clone());
     out.start = out.start.or(preset.start);
     out.resume = out.resume.or_else(|| preset.resume.clone());
+    out.preflight = out.preflight.or_else(|| preset.preflight.clone());
     if out.agent.is_some() {
         out.kind = out.kind.or(preset.kind);
         out.memory = out.memory.or(preset.memory);
@@ -578,6 +582,17 @@ fn pane(n: &Node, cwd: &Path, nctx: &NodeCtx, ctx: &str, leaves: &mut Vec<Leaf>)
         n.command.is_some() || n.agent.is_none(),
         "{ctx}: `agent` needs `command`"
     );
+    ensure!(
+        n.command.is_some() || n.preflight.is_none(),
+        "{ctx}: `preflight` needs `command`"
+    );
+    for c in n.preflight.iter().flatten() {
+        ensure!(!c.check.is_empty(), "{ctx}: a preflight `check` is empty");
+        ensure!(
+            c.repair.as_ref().is_none_or(|r| !r.is_empty()),
+            "{ctx}: a preflight `repair` is empty"
+        );
+    }
     ensure!(
         n.agent.is_some() || (n.kind.is_none() && n.memory.is_none()),
         "{ctx}: `kind` and `memory` need `agent`"
@@ -625,6 +640,7 @@ fn pane(n: &Node, cwd: &Path, nctx: &NodeCtx, ctx: &str, leaves: &mut Vec<Leaf>)
         env: n.env.clone(),
         start,
         agent: None,
+        preflight: n.preflight.clone().unwrap_or_default(),
     };
     leaves.push(Some((program, decl)));
     Ok(layout)
