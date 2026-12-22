@@ -441,10 +441,13 @@ fn agent_exit_drops_the_session_ref() {
         let out = server.rpc("pane.get", json!({"pane_id": pane})).unwrap();
         out["pane"].clone()
     };
-    // herdr knows an agent by its process name: a `sleep` named `claude`.
+    // herdr knows an agent by its process name: a shell named `claude`.
+    // Not a copy of `sleep`: a multi-call coreutils (for example uutils)
+    // reads its own name and does not run as `sleep` under another one.
+    // The `; :` keeps the shell from replacing itself with `sleep`.
     let agent = server.home().join("claude");
-    std::fs::copy("/bin/sleep", &agent).unwrap();
-    let line = format!("{} 600", agent.display());
+    std::fs::copy("/bin/sh", &agent).unwrap();
+    let line = format!("{} -c 'sleep 600; :'", agent.display());
     server
         .rpc(
             "pane.send_input",
