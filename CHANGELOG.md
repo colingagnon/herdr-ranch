@@ -35,5 +35,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Tokens: `{port.*}`, `{workspace.*}`, `{repo.*.path}`, `{var.*}` in commands, env values and templates; workspace `vars` and `env` (#1).
 - `herdr-testkit`: throwaway herdr servers for tests, and pinned herdr facts.
 
-[Unreleased]: https://github.com/colingagnon/herdr-ranch/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/colingagnon/herdr-ranch/releases/tag/v0.1.0
+[Unreleased]: https://github.com/colingagnon/herdr-ranch/compare/0.1.0...HEAD
+[0.1.0]: https://github.com/colingagnon/herdr-ranch/releases/tag/0.1.0
