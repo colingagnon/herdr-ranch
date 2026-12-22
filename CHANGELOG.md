@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-22
+
 ### Added
 
 - `ranch check` and `ranch apply`: declare workspaces, tabs, splits, cwd, env and commands in `ranch.toml`. `apply` adds only what is missing and reports extras.
@@ -32,3 +34,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Ports: stable ports per workspace from each repo's ranges (#1).
 - Tokens: `{port.*}`, `{workspace.*}`, `{repo.*.path}`, `{var.*}` in commands, env values and templates; workspace `vars` and `env` (#1).
 - `herdr-testkit`: throwaway herdr servers for tests, and pinned herdr facts.
+
+[Unreleased]: https://github.com/colingagnon/herdr-ranch/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/colingagnon/herdr-ranch/releases/tag/v0.1.0
